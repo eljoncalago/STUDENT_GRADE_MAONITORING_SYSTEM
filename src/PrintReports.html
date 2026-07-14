@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="print-reports-page">
+
+<div class="page-header">
+  <h2 class="page-title">Print Reports</h2>
+  <p class="page-sub">Generate print-ready reports (2 students per A4 page) as Google Sheets, then export to PDF.</p>
+</div>
+
+<div class="card mb-16">
+  <h3 class="card-title">Generate Print Report</h3>
+  <div class="alert alert-info mb-16">
+    ℹ️ The system will create a copy of your print template, fill it with student data, and give you a link to the new Google Sheet.
+    From there, use <strong>File → Download → PDF</strong> in Google Sheets to export.
+    <br>Set the print template Spreadsheet ID in <strong>Settings</strong>.
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label required">Grade Level</label>
+      <select id="printGrade" class="form-control">
+        <option value="">Select…</option>
+        <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+        <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+      </select>
+    </div>
+    <div class="form-group" style="min-width:130px">
+      <label class="form-label">Section (optional)</label>
+      <input type="number" id="printSection" class="form-control" min="1" placeholder="All sections">
+      <div class="form-hint">Leave blank for all sections in grade.</div>
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end;gap:10px">
+      <button class="btn btn-secondary" onclick="previewPrint()">Preview Data</button>
+      <button class="btn btn-primary" onclick="generatePrint()">Generate Print File</button>
+    </div>
+  </div>
+
+  <div class="alert alert-error hidden mt-12" id="printError"></div>
+  <div class="alert alert-success hidden mt-12" id="printSuccess"></div>
+</div>
+
+<!-- Preview -->
+<div class="card hidden" id="printPreviewCard">
+  <h3 class="card-title">Print Preview</h3>
+  <div id="printPreviewMeta" class="mb-12" style="font-size:13px;color:#475569"></div>
+  <div class="table-wrapper">
+    <table class="data-table" id="printPreviewTable">
+      <thead>
+        <tr>
+          <th>Page</th><th>Position</th><th>Student ID</th><th>Thai Name</th><th>English Name</th>
+          <th>Grade</th><th>Section</th><th>Class#</th><th>Overall Score</th><th>Status</th><th>QR</th>
+        </tr>
+      </thead>
+      <tbody id="printPreviewBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Settings reminder -->
+<div class="card mt-16">
+  <h3 class="card-title">Print Template Configuration</h3>
+  <p class="text-muted mb-12">Configure the template before generating reports.</p>
+  <div class="form-row">
+    <div class="form-group flex-1">
+      <label class="form-label">Template Spreadsheet ID</label>
+      <input type="text" id="templateIdInput" class="form-control" placeholder="Google Sheets Spreadsheet ID">
+    </div>
+    <div class="form-group" style="min-width:220px">
+      <label class="form-label">Template Sheet Name</label>
+      <input type="text" id="templateSheetInput" class="form-control" placeholder="PRINT_TEMPLATE">
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end">
+      <button class="btn btn-primary" onclick="saveTemplateSettings()">Save Settings</button>
+    </div>
+  </div>
+  <div class="alert alert-success hidden mt-8" id="templateSettingsSaved"></div>
+</div>
+
+</div>
+<?!= include('Scripts'); ?>
+<style>
+.mb-16{margin-bottom:16px}.mb-12{margin-bottom:12px}.mt-16{margin-top:16px}.mt-12{margin-top:12px}.mt-8{margin-top:8px}.flex-1{flex:1}
+.text-muted{color:#64748b;font-size:13px;line-height:1.5}
+.alert-info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+</style>
+<script>
+// Load current template settings
+(function() {
+  serverCall('getSettings', {}, function(res) {
+    if (!res.success) return;
+    var s = res.data || {};
+    if (s.PRINT_TEMPLATE_SPREADSHEET_ID) document.getElementById('templateIdInput').value = s.PRINT_TEMPLATE_SPREADSHEET_ID;
+    if (s.PRINT_TEMPLATE_SHEET_NAME)     document.getElementById('templateSheetInput').value = s.PRINT_TEMPLATE_SHEET_NAME;
+  });
+})();
+
+function previewPrint() {
+  var grade   = document.getElementById('printGrade').value;
+  var section = document.getElementById('printSection').value;
+  if (!grade) { showToast('Please select a grade level.', 'warning'); return; }
+  hideMsg('printError');
+
+  serverCall('previewPrintData', { gradeLevel: grade, sectionNumber: section || null }, function(res) {
+    if (!res.success) { showMsg('printError', res.message); return; }
+    var d = res.data;
+    document.getElementById('printPreviewMeta').innerHTML =
+      'Grade: <strong>'+esc(d.gradeLevel)+'</strong> · '
+      +'Section: <strong>'+esc(d.sectionNumber)+'</strong> · '
+      +'Students: <strong>'+d.studentCount+'</strong> · '
+      +'Pages: <strong>'+d.pageCount+'</strong>';
+
+    var rows = '';
+    d.pairs.forEach(function(pair) {
+      rows += buildPrintRow(pair.pageNum, 1, pair.student1);
+      if (pair.student2) rows += buildPrintRow(pair.pageNum, 2, pair.student2);
+      else rows += '<tr><td>'+pair.pageNum+'</td><td style="color:#94a3b8">2 (blank)</td><td colspan="9" style="color:#cbd5e1;font-size:11px">Empty slot</td></tr>';
+    });
+    document.getElementById('printPreviewBody').innerHTML = rows;
+    document.getElementById('printPreviewCard').classList.remove('hidden');
+    document.getElementById('printPreviewCard').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+}
+
+function buildPrintRow(page, pos, s) {
+  if (!s) return '';
+  var statusBadge = s.overallStatus==='PASS'
+    ? '<span style="color:#16a34a;font-weight:700">PASS</span>'
+    : s.overallStatus==='FAIL'
+      ? '<span style="color:#dc2626;font-weight:700">FAIL</span>'
+      : '<span style="color:#94a3b8">—</span>';
+  var qr = s.qrUrl
+    ? '<a href="'+esc(s.qrUrl)+'" target="_blank" style="font-size:11px;color:#3730a3">View</a>'
+    : '<span style="color:#94a3b8;font-size:11px">No token</span>';
+  return '<tr>'
+    + '<td>'+page+'</td><td>'+pos+'</td>'
+    + '<td class="font-mono">'+esc(s.studentId)+'</td>'
+    + '<td>'+esc(s.thaiName)+'</td>'
+    + '<td>'+esc(s.englishName)+'</td>'
+    + '<td>'+esc(s.gradeLevel)+'</td>'
+    + '<td>'+esc(s.sectionNumber)+'</td>'
+    + '<td>'+esc(s.classNumber)+'</td>'
+    + '<td>'+(s.overallScore!==null&&s.overallScore!==undefined?s.overallScore+'%':'—')+'</td>'
+    + '<td>'+statusBadge+'</td>'
+    + '<td>'+qr+'</td>'
+    + '</tr>';
+}
+
+function generatePrint() {
+  var grade   = document.getElementById('printGrade').value;
+  var section = document.getElementById('printSection').value;
+  if (!grade) { showToast('Please select a grade level.', 'warning'); return; }
+  hideMsg('printError'); hideMsg('printSuccess');
+
+  serverCall('generatePrintReport', { gradeLevel: grade, sectionNumber: section || null }, function(res) {
+    if (!res.success) { showMsg('printError', res.message); return; }
+    var d = res.data;
+    showMsg('printSuccess',
+      '✅ Print file created! ' + d.studentCount + ' students · ' + d.pageCount + ' pages. '
+      + '<a href="'+d.spreadsheetUrl+'" target="_blank" style="color:#1a237e;font-weight:600">Open Google Sheet →</a> '
+      + '(then File → Download → PDF Document)');
+  });
+}
+
+function saveTemplateSettings() {
+  var templateId   = document.getElementById('templateIdInput').value.trim();
+  var templateName = document.getElementById('templateSheetInput').value.trim() || 'PRINT_TEMPLATE';
+
+  var ops = [
+    serverCallPromise('setSetting', { key: 'PRINT_TEMPLATE_SPREADSHEET_ID', value: templateId }),
+    serverCallPromise('setSetting', { key: 'PRINT_TEMPLATE_SHEET_NAME',     value: templateName }),
+  ];
+  Promise.all(ops).then(function() {
+    showMsg('templateSettingsSaved', '✅ Template settings saved.');
+  }).catch(function(e) {
+    showToast('Error saving settings: ' + e, 'error');
+  });
+}
+
+/**
+ * Previously called `google.script.run.doPost({ postData: {...} })`.
+ * `doPost` returns a ContentService.TextOutput, which google.script.run
+ * cannot deserialize back to the browser — every save silently failed
+ * with a generic error. Now calls `dispatchAction` directly, which
+ * returns a plain object and matches the pattern used by `serverCall`
+ * in Scripts.html.
+ */
+function serverCallPromise(action, data) {
+  return new Promise(function(resolve, reject) {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(reject)
+      .dispatchAction(action, data);
+  });
+}
+
+function showMsg(id,html){ var el=document.getElementById(id); if(el){el.innerHTML=html;el.classList.remove('hidden');} }
+function hideMsg(id){ var el=document.getElementById(id); if(el){el.classList.add('hidden');el.innerHTML='';} }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

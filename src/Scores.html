@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="scores-page">
+
+<div class="page-header">
+  <h2 class="page-title">Score Entry</h2>
+  <p class="page-sub">Enter individual scores or manage recorded scores.</p>
+</div>
+
+<!-- Filters -->
+<div class="card mb-16">
+  <div class="filter-row">
+    <div class="form-group" style="min-width:140px">
+      <label class="form-label">Grade Level</label>
+      <select id="scGradeFilter" class="form-control" onchange="loadScoresView()">
+        <option value="">All Grades</option>
+        <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+        <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+      </select>
+    </div>
+    <div class="form-group" style="min-width:130px">
+      <label class="form-label">Section</label>
+      <input type="number" id="scSectionFilter" class="form-control" min="1" placeholder="All" oninput="debounceScoreFilter()">
+    </div>
+    <div class="form-group flex-1">
+      <label class="form-label">Activity</label>
+      <select id="scActivityFilter" class="form-control" onchange="loadScoresView()">
+        <option value="">All Activities</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- Score Entry Panel -->
+<div class="card mb-16">
+  <h3 class="card-title">Enter / Update Score</h3>
+  <div class="form-row">
+    <div class="form-group" style="min-width:200px">
+      <label class="form-label">Student ID</label>
+      <input type="text" id="scStudentId" class="form-control" placeholder="Enter student ID">
+    </div>
+    <div class="form-group flex-1">
+      <label class="form-label">Term</label>
+      <select id="scTermSelect" class="form-control" onchange="scLoadActivities()">
+        <option value="">— Select term —</option>
+      </select>
+    </div>
+    <div class="form-group flex-1">
+      <label class="form-label">Activity</label>
+      <select id="scActivitySelect" class="form-control" onchange="scOnActivitySelect()">
+        <option value="">— Select activity —</option>
+      </select>
+    </div>
+    <div class="form-group" style="min-width:140px">
+      <label class="form-label" id="scScoreLabel">Raw Score</label>
+      <input type="number" id="scRawScore" class="form-control" min="0" placeholder="Blank=MISSING">
+      <div class="form-hint">Blank = MISSING · 0 = recorded zero</div>
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end;gap:8px">
+      <button class="btn btn-primary" onclick="saveSingleScore()">Save Score</button>
+      <button class="btn btn-secondary" onclick="loadCurrentScore()">Load Current</button>
+    </div>
+  </div>
+  <div class="alert alert-success hidden" id="scoreEntrySuccess"></div>
+  <div class="alert alert-error hidden" id="scoreEntryError"></div>
+</div>
+
+<!-- Scores Table -->
+<div class="card">
+  <div class="table-meta mb-8" id="scoresCount"></div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student ID</th><th>Thai Name</th><th>English Name</th>
+          <th>Grade</th><th>Sec</th><th>Class#</th>
+          <th>Activity</th><th>Raw Score</th><th>Max Score</th><th>Source</th><th>Last Updated</th>
+        </tr>
+      </thead>
+      <tbody id="scoresTbody">
+        <tr><td colspan="11" class="table-loading">Select filters and load scores…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+<?!= include('Scripts'); ?>
+<script>
+var _allTerms      = [];
+var _scActivities  = [];
+var _scDebounce    = null;
+
+function scInit() {
+  serverCall('getTerms', {}, function(res){
+    _allTerms = (res.data||[]).filter(function(t){ return t.IS_ACTIVE===true||String(t.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    var sel = document.getElementById('scTermSelect');
+    _allTerms.forEach(function(t){ sel.innerHTML += '<option value="'+esc(t.TERM_ID)+'">'+esc(t.TERM_NAME)+'</option>'; });
+    // Populate all activities filter
+    loadAllActivitiesFilter();
+  });
+}
+
+function loadAllActivitiesFilter() {
+  serverCall('getActivities', {}, function(res){
+    var sel = document.getElementById('scActivityFilter');
+    var acts = (res.data||[]).filter(function(a){ return a.IS_ACTIVE===true||String(a.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    acts.forEach(function(a){ sel.innerHTML += '<option value="'+esc(a.ACTIVITY_ID)+'">'+esc(a.ACTIVITY_NAME)+'</option>'; });
+  });
+}
+
+function scLoadActivities() {
+  var termId = document.getElementById('scTermSelect').value;
+  var sel    = document.getElementById('scActivitySelect');
+  sel.innerHTML = '<option value="">— Select activity —</option>';
+  document.getElementById('scScoreLabel').textContent = 'Raw Score';
+  if (!termId) return;
+  serverCall('getActivities', { termId: termId }, function(res){
+    _scActivities = (res.data||[]).filter(function(a){ return a.IS_ACTIVE===true||String(a.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    _scActivities.forEach(function(a){
+      sel.innerHTML += '<option value="'+esc(a.ACTIVITY_ID)+'" data-max="'+a.MAX_SCORE+'">'+esc(a.ACTIVITY_NAME)+' (max: '+a.MAX_SCORE+')</option>';
+    });
+  });
+}
+
+function scOnActivitySelect() {
+  var sel = document.getElementById('scActivitySelect');
+  var opt = sel.options[sel.selectedIndex];
+  if (!opt||!opt.value) { document.getElementById('scScoreLabel').textContent='Raw Score'; return; }
+  document.getElementById('scScoreLabel').textContent = 'Raw Score (max: '+opt.getAttribute('data-max')+')';
+}
+
+function loadCurrentScore() {
+  var studentId  = document.getElementById('scStudentId').value.trim();
+  var activityId = document.getElementById('scActivitySelect').value;
+  if (!studentId||!activityId) { showMsg('scoreEntryError','Enter a Student ID and select an activity first.'); return; }
+  hideMsg('scoreEntryError'); hideMsg('scoreEntrySuccess');
+  serverCall('getScore', { studentId: studentId, activityId: activityId }, function(res){
+    if (!res.success) { showMsg('scoreEntryError', res.message); return; }
+    if (res.data && res.data.RAW_SCORE !== '' && res.data.RAW_SCORE !== null && res.data.RAW_SCORE !== undefined) {
+      document.getElementById('scRawScore').value = res.data.RAW_SCORE;
+      showMsg('scoreEntrySuccess', 'Current score: ' + res.data.RAW_SCORE + '. Modify and click Save to update.');
+    } else {
+      document.getElementById('scRawScore').value = '';
+      showMsg('scoreEntrySuccess', 'No score recorded yet (MISSING).');
+    }
+  });
+}
+
+function saveSingleScore() {
+  var studentId  = document.getElementById('scStudentId').value.trim();
+  var activityId = document.getElementById('scActivitySelect').value;
+  var rawScore   = document.getElementById('scRawScore').value;
+  if (!studentId)  { showMsg('scoreEntryError','Student ID is required.'); return; }
+  if (!activityId) { showMsg('scoreEntryError','Please select an activity.'); return; }
+  hideMsg('scoreEntryError'); hideMsg('scoreEntrySuccess');
+
+  serverCall('saveScore', {
+    studentId:  studentId,
+    activityId: activityId,
+    rawScore:   rawScore === '' ? '' : Number(rawScore),
+    source:     'WEB_APP',   // ← FIXED: was incorrectly 'QR_ADMIN' in original
+  }, function(res){
+    if (!res.success) { showMsg('scoreEntryError', res.message); return; }
+    var scoreStr = rawScore === '' ? 'MISSING' : rawScore;
+    showMsg('scoreEntrySuccess', '✅ Score saved: ' + scoreStr + ' (' + res.data.action + ')');
+    loadScoresView();
+  });
+}
+
+function debounceScoreFilter() {
+  clearTimeout(_scDebounce);
+  _scDebounce = setTimeout(loadScoresView, 400);
+}
+
+function loadScoresView() {
+  var filters = {};
+  var grade   = document.getElementById('scGradeFilter').value;
+  var section = document.getElementById('scSectionFilter').value;
+  var actId   = document.getElementById('scActivityFilter').value;
+  if (grade)   filters.gradeLevel    = grade;
+  if (section) filters.sectionNumber = section;
+  if (actId)   filters.activityId   = actId;
+
+  serverCall('getAllScores', { filters: filters }, function(res){
+    if (!res.success) { showToast(res.message, 'error'); return; }
+    renderScores(res.data||[]);
+  });
+}
+
+function renderScores(rows) {
+  var countEl = document.getElementById('scoresCount');
+  if (countEl) countEl.textContent = rows.length + ' score record' + (rows.length!==1?'s':'');
+  var tbody = document.getElementById('scoresTbody');
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="11" class="table-empty">No scores found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(function(r){
+    var score = (r.RAW_SCORE===''||r.RAW_SCORE===null||r.RAW_SCORE===undefined)
+      ? '<span style="color:#f59e0b;font-weight:600">MISSING</span>'
+      : esc(r.RAW_SCORE);
+    var srcMap = { WEB_APP:'🖥 Web', BULK_UPLOAD:'📤 Bulk', QR_ADMIN_ENTRY:'📱 QR', MANUAL_ADMIN:'✍️ Manual' };
+    var srcLabel = srcMap[r.RECORD_SOURCE] || esc(r.RECORD_SOURCE||'');
+    var ts = r.UPDATED_AT ? String(r.UPDATED_AT).substring(0,16) : '';
+    return '<tr>'
+      +'<td class="font-mono">'+esc(r.STUDENT_ID)+'</td>'
+      +'<td>'+esc(r.THAI_NAME||'')+'</td>'
+      +'<td>'+esc(r.ENGLISH_NAME||'')+'</td>'
+      +'<td>'+esc(r.GRADE_LEVEL||'')+'</td>'
+      +'<td>'+esc(r.SECTION_NUMBER||'')+'</td>'
+      +'<td>'+esc(r.CLASS_NUMBER||'')+'</td>'
+      +'<td>'+esc(r.ACTIVITY_NAME||r.ACTIVITY_ID||'')+'</td>'
+      +'<td>'+score+'</td>'
+      +'<td>'+esc(r.MAX_SCORE||'')+'</td>'
+      +'<td style="font-size:11px">'+srcLabel+'</td>'
+      +'<td style="font-size:11px;color:#94a3b8">'+esc(ts)+'</td>'
+      +'</tr>';
+  }).join('');
+}
+
+function showMsg(id,msg){ var el=document.getElementById(id); if(el){el.textContent=msg;el.classList.remove('hidden');} }
+function hideMsg(id){ var el=document.getElementById(id); if(el){el.classList.add('hidden');el.textContent='';} }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+scInit();
+</script>
+</body>
+</html>

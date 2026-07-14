@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="audit-page">
+
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Audit Log</h2>
+      <p class="page-sub">Every score change and administrative action is recorded here.</p>
+    </div>
+    <div class="header-actions">
+      <div class="form-group" style="min-width:140px">
+        <label class="form-label">Entries</label>
+        <select id="audit-limit" class="form-control" onchange="loadAuditLog()">
+          <option value="50">Last 50</option>
+          <option value="100">Last 100</option>
+          <option value="200">Last 200</option>
+          <option value="500">Last 500</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary" onclick="loadAuditLog()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="filter-bar card mb-16">
+    <div class="filter-row">
+      <div class="form-group flex-1">
+        <label class="form-label">Search (Action / Student ID / Admin)</label>
+        <input type="text" id="audit-search" class="form-control" placeholder="Filter results…" oninput="debounceSearchAudit()">
+      </div>
+      <div class="form-group" style="min-width:180px">
+        <label class="form-label">Action Type</label>
+        <select id="audit-action-filter" class="form-control" onchange="renderAuditTable()">
+          <option value="">All Actions</option>
+          <option value="STUDENT_">Student</option>
+          <option value="SCORE_">Score</option>
+          <option value="QR_">QR</option>
+          <option value="TERM_">Term</option>
+          <option value="ACTIVITY_">Activity</option>
+          <option value="REPORT_">Report</option>
+          <option value="PDF_">PDF</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-meta mb-8" id="auditCount"></div>
+
+  <div class="table-wrapper card">
+    <table class="data-table" id="auditTable">
+      <thead>
+        <tr>
+          <th>Timestamp</th><th>Admin</th><th>Action</th><th>Student ID</th>
+          <th>Activity ID</th><th>Old Value</th><th>New Value</th><th>Source</th><th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="auditTbody">
+        <tr><td colspan="9" class="table-loading">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var allLogs = [];
+
+  function loadAuditLog() {
+    var limit = parseInt(document.getElementById('audit-limit').value, 10) || 50;
+    var tbody = document.getElementById('auditTbody');
+    tbody.innerHTML = '<tr><td colspan="9" class="table-loading">Loading…</td></tr>';
+    serverCall('getAuditLog', { limit: limit }, function (res) {
+      if (!res.success) {
+        tbody.innerHTML = '<tr><td colspan="9" class="table-empty">Could not load audit log: ' + esc(res.message || '') + '</td></tr>';
+        return;
+      }
+      allLogs = Array.isArray(res.data) ? res.data : [];
+      renderAuditTable();
+    });
+  }
+
+  function renderAuditTable() {
+    var search = (document.getElementById('audit-search').value || '').toLowerCase().trim();
+    var actionFilter = document.getElementById('audit-action-filter').value || '';
+
+    var filtered = allLogs.filter(function (log) {
+      var matchesSearch = !search ||
+        String(log.ACTION || '').toLowerCase().indexOf(search) !== -1 ||
+        String(log.STUDENT_ID || '').toLowerCase().indexOf(search) !== -1 ||
+        String(log.ADMIN_ID || '').toLowerCase().indexOf(search) !== -1 ||
+        String(log.DETAILS || '').toLowerCase().indexOf(search) !== -1;
+      var matchesAction = !actionFilter ||
+        String(log.ACTION || '').indexOf(actionFilter) === 0;
+      return matchesSearch && matchesAction;
+    });
+
+    document.getElementById('auditCount').textContent =
+      'Showing ' + filtered.length + ' of ' + allLogs.length + ' entries.';
+
+    var tbody = document.getElementById('auditTbody');
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="table-empty">No matching entries.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(function (log) {
+      return '<tr>'
+        + '<td class="font-mono" style="white-space:nowrap">' + esc(log.TIMESTAMP || '') + '</td>'
+        + '<td>' + esc(log.ADMIN_ID || '') + '</td>'
+        + '<td><span class="badge badge-blue">' + esc(log.ACTION || '') + '</span></td>'
+        + '<td class="font-mono">' + esc(log.STUDENT_ID || '') + '</td>'
+        + '<td class="font-mono">' + esc(log.ACTIVITY_ID || '') + '</td>'
+        + '<td>' + esc(log.OLD_VALUE != null ? log.OLD_VALUE : '') + '</td>'
+        + '<td>' + esc(log.NEW_VALUE != null ? log.NEW_VALUE : '') + '</td>'
+        + '<td><span class="badge badge-gray">' + esc(log.SOURCE || '') + '</span></td>'
+        + '<td style="max-width:240px;font-size:12px;color:var(--gray-500)">' + esc(log.DETAILS || '') + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  window.loadAuditLog = loadAuditLog;
+  window.renderAuditTable = renderAuditTable;
+  window.debounceSearchAudit = debounce(renderAuditTable, 300);
+
+  loadAuditLog();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title><?= schoolName ?> — Admin</title>
+<?!= include('Styles'); ?>
+<?!= include('Scripts'); ?>
+</head>
+<body class="theme-dark">
+
+<!-- Mobile sidebar toggle button -->
+<button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">☰</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<div class="admin-layout">
+
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">SG</div>
+      <div>
+        <h2><?= schoolName ?></h2>
+        <div class="brand-sub">AY <?= academicYear ?></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-link <?= activePage == 'dashboard' ? 'nav-active' : '' ?>" data-page="dashboard" onclick="navigate('dashboard'); closeSidebarOnMobile();"><span class="nav-icon">📊</span> Dashboard</a>
+      <a class="nav-link <?= activePage == 'students' ? 'nav-active' : '' ?>" data-page="students" onclick="navigate('students'); closeSidebarOnMobile();"><span class="nav-icon">👥</span> Students</a>
+      <a class="nav-link <?= activePage == 'terms' ? 'nav-active' : '' ?>" data-page="terms" onclick="navigate('terms'); closeSidebarOnMobile();"><span class="nav-icon">📅</span> Grading Terms</a>
+      <a class="nav-link <?= activePage == 'activities' ? 'nav-active' : '' ?>" data-page="activities" onclick="navigate('activities'); closeSidebarOnMobile();"><span class="nav-icon">📚</span> Activities</a>
+      <a class="nav-link <?= activePage == 'scores' ? 'nav-active' : '' ?>" data-page="scores" onclick="navigate('scores'); closeSidebarOnMobile();"><span class="nav-icon">✏️</span> Scores</a>
+      <a class="nav-link <?= activePage == 'import' ? 'nav-active' : '' ?>" data-page="import" onclick="navigate('import'); closeSidebarOnMobile();"><span class="nav-icon">⬆️</span> Import / Export</a>
+      <a class="nav-link <?= activePage == 'reports' ? 'nav-active' : '' ?>" data-page="reports" onclick="navigate('reports'); closeSidebarOnMobile();"><span class="nav-icon">📈</span> Reports</a>
+      <a class="nav-link <?= activePage == 'print' ? 'nav-active' : '' ?>" data-page="print" onclick="navigate('print'); closeSidebarOnMobile();"><span class="nav-icon">🖨️</span> Print Center</a>
+      <a class="nav-link <?= activePage == 'settings' ? 'nav-active' : '' ?>" data-page="settings" onclick="navigate('settings'); closeSidebarOnMobile();"><span class="nav-icon">⚙️</span> Settings</a>
+      <a class="nav-link <?= activePage == 'audit' ? 'nav-active' : '' ?>" data-page="audit" onclick="navigate('audit'); closeSidebarOnMobile();"><span class="nav-icon">📋</span> Audit Log</a>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="theme-switch-btn" onclick="switchTheme()">
+        <span>🎨</span> Switch Theme
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="content" id="mainContent">
+    <?!= include(activePage == 'dashboard' ? 'Dashboard'
+        : activePage == 'students' ? 'Students'
+        : activePage == 'terms' ? 'Activities'
+        : activePage == 'activities' ? 'Activities'
+        : activePage == 'scores' ? 'Scores'
+        : activePage == 'import' ? 'ImportExport'
+        : activePage == 'reports' ? 'Reports'
+        : activePage == 'print' ? 'PrintReports'
+        : activePage == 'settings' ? 'Settings'
+        : activePage == 'audit' ? 'AuditLog'
+        : 'Dashboard'); ?>
+  </main>
+
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<script>
+// Mobile sidebar toggle
+function toggleSidebar() {
+  var sidebar = document.getElementById('sidebar');
+  var overlay = document.getElementById('sidebarOverlay');
+  if (sidebar.classList.contains('open')) {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('open');
+  } else {
+    sidebar.classList.add('open');
+    overlay.classList.add('open');
+  }
+}
+
+function closeSidebarOnMobile() {
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+}
+</script>
+
+</body>
+</html>

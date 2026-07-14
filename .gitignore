@@ -1,0 +1,15 @@
+# clasp — every dev/deployer has their own Apps Script project ID
+.clasp.json
+
+# Local clasp auth token (never commit this — it's a login credential)
+.clasprc.json
+
+# Node
+node_modules/
+package-lock.json
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

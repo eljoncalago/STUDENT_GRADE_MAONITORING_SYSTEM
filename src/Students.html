@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="students-page">
+
+<div class="page-header">
+  <h2 class="page-title">Student Management</h2>
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="openStudentModal()">+ Add Student</button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar card mb-16">
+  <div class="filter-row">
+    <div class="form-group" style="min-width:160px">
+      <label class="form-label">Grade Level</label>
+      <select id="filterGrade" class="form-control" onchange="loadStudents()">
+        <option value="">All Grades</option>
+        <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+        <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+      </select>
+    </div>
+    <div class="form-group" style="min-width:130px">
+      <label class="form-label">Section</label>
+      <input type="number" id="filterSection" class="form-control" min="1" placeholder="All" oninput="loadStudents()">
+    </div>
+    <div class="form-group" style="min-width:110px">
+      <label class="form-label">Status</label>
+      <select id="filterStatus" class="form-control" onchange="loadStudents()">
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+        <option value="">All</option>
+      </select>
+    </div>
+    <div class="form-group flex-1">
+      <label class="form-label">Search (ID / Name)</label>
+      <input type="text" id="filterSearch" class="form-control" placeholder="Search…" oninput="debounceSearch()">
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end">
+      <button class="btn btn-secondary" onclick="clearFilters()">Clear</button>
+    </div>
+  </div>
+</div>
+
+<!-- Count -->
+<div class="table-meta mb-8" id="studentsCount"></div>
+
+<!-- Table -->
+<div class="table-wrapper card">
+  <table class="data-table" id="studentsTable">
+    <thead>
+      <tr>
+        <th>#</th><th>Student ID</th><th>Thai Name</th><th>English Name</th>
+        <th>Grade</th><th>Section</th><th>Class#</th><th>Status</th><th>QR</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="studentsTbody">
+      <tr><td colspan="10" class="table-loading">Loading…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay hidden" id="studentModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">Add Student</h3>
+      <button class="modal-close" onclick="closeStudentModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="modalError"></div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Student ID</label>
+          <input type="text" id="fStudentId" class="form-control" placeholder="e.g. 12345678">
+          <div class="form-hint">Spaces are automatically removed.</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Thai Name</label>
+          <input type="text" id="fThaiName" class="form-control" placeholder="ชื่อ นามสกุล">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">English Name</label>
+          <input type="text" id="fEnglishName" class="form-control" placeholder="First Last">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="min-width:130px">
+          <label class="form-label required">Grade Level</label>
+          <select id="fGradeLevel" class="form-control">
+            <option value="">Select…</option>
+            <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+            <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+          </select>
+        </div>
+        <div class="form-group" style="min-width:120px">
+          <label class="form-label required">Section</label>
+          <input type="number" id="fSection" class="form-control" min="1" placeholder="e.g. 1">
+        </div>
+        <div class="form-group" style="min-width:120px">
+          <label class="form-label required">Class Number</label>
+          <input type="number" id="fClassNum" class="form-control" min="1" placeholder="e.g. 15">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeStudentModal()">Cancel</button>
+      <button class="btn btn-primary" id="modalSaveBtn" onclick="saveStudent()">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div class="modal-overlay hidden" id="qrModal">
+  <div class="modal" style="max-width:400px;text-align:center">
+    <div class="modal-header"><h3>Student QR Code</h3><button class="modal-close" onclick="closeQRModal()">×</button></div>
+    <div class="modal-body">
+      <div id="qrInfo" style="margin-bottom:16px;color:#475569;font-size:13px"></div>
+      <div id="qrUrlBox" style="background:#f8fafc;border-radius:8px;padding:12px;font-size:11px;word-break:break-all;color:#1e293b;margin-bottom:16px;border:1px solid #e2e8f0"></div>
+      <button class="btn btn-secondary" onclick="copyQRUrl()">Copy QR URL</button>
+      <button class="btn btn-danger ml-8" onclick="regenerateQR()">Regenerate QR</button>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeQRModal()">Close</button></div>
+  </div>
+</div>
+
+</div>
+
+<?!= include('Scripts'); ?>
+<script>
+var _allStudents = [];
+var _editingStudent = null;
+var _qrStudentId = null;
+var _searchTimer = null;
+
+function loadStudents() {
+  var grade   = document.getElementById('filterGrade').value;
+  var section = document.getElementById('filterSection').value;
+  var status  = document.getElementById('filterStatus').value;
+  var search  = document.getElementById('filterSearch').value;
+  var filters = {};
+  if (grade)   filters.gradeLevel = grade;
+  if (section) filters.sectionNumber = section;
+  if (status)  filters.status = status;
+  if (search)  filters.search = search;
+
+  serverCall('getStudents', { filters: filters }, function(res) {
+    if (!res.success) { showToast(res.message, 'error'); return; }
+    _allStudents = res.data || [];
+    renderTable(_allStudents);
+  });
+}
+
+function renderTable(rows) {
+  var countEl = document.getElementById('studentsCount');
+  if (countEl) countEl.textContent = rows.length + ' student' + (rows.length !== 1 ? 's' : '');
+
+  var tbody = document.getElementById('studentsTbody');
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" class="table-empty">No students found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(function(s, i) {
+    var statusBadge = s.STATUS === 'ACTIVE'
+      ? '<span class="badge badge-success">Active</span>'
+      : '<span class="badge badge-gray">Inactive</span>';
+    return '<tr>'
+      + '<td>'+(i+1)+'</td>'
+      + '<td class="font-mono">'+esc(s.STUDENT_ID)+'</td>'
+      + '<td>'+esc(s.THAI_NAME)+'</td>'
+      + '<td>'+esc(s.ENGLISH_NAME)+'</td>'
+      + '<td>'+esc(s.GRADE_LEVEL)+'</td>'
+      + '<td>'+esc(s.SECTION_NUMBER)+'</td>'
+      + '<td>'+esc(s.CLASS_NUMBER)+'</td>'
+      + '<td>'+statusBadge+'</td>'
+      + '<td><button class="btn-icon" onclick="openQRModal('+JSON.stringify(JSON.stringify(s.STUDENT_ID))+')" title="QR">📱</button></td>'
+      + '<td>'
+      +   '<button class="btn-icon" onclick="editStudent('+JSON.stringify(JSON.stringify(s.STUDENT_ID))+')" title="Edit">✏️</button> '
+      +   (s.STATUS === 'ACTIVE'
+            ? '<button class="btn-icon btn-icon-danger" onclick="toggleStatus('+JSON.stringify(JSON.stringify(s.STUDENT_ID))+',false)" title="Deactivate">🚫</button>'
+            : '<button class="btn-icon btn-icon-success" onclick="toggleStatus('+JSON.stringify(JSON.stringify(s.STUDENT_ID))+',true)" title="Reactivate">✅</button>')
+      + '</td></tr>';
+  }).join('');
+}
+
+function debounceSearch() {
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(loadStudents, 400);
+}
+
+function clearFilters() {
+  document.getElementById('filterGrade').value   = '';
+  document.getElementById('filterSection').value = '';
+  document.getElementById('filterStatus').value  = 'ACTIVE';
+  document.getElementById('filterSearch').value  = '';
+  loadStudents();
+}
+
+// ── Student Modal ─────────────────────────────────────────
+function openStudentModal(studentId) {
+  _editingStudent = null;
+  document.getElementById('modalTitle').textContent = 'Add Student';
+  clearForm();
+  document.getElementById('studentModal').classList.remove('hidden');
+}
+
+function editStudent(jsonStr) {
+  var studentId = JSON.parse(jsonStr);
+  var student   = _allStudents.find(function(s){ return s.STUDENT_ID === studentId; });
+  if (!student) { showToast('Student not found.', 'error'); return; }
+  _editingStudent = student;
+  document.getElementById('modalTitle').textContent = 'Edit Student';
+  document.getElementById('fStudentId').value    = student.STUDENT_ID;
+  document.getElementById('fThaiName').value     = student.THAI_NAME;
+  document.getElementById('fEnglishName').value  = student.ENGLISH_NAME;
+  document.getElementById('fGradeLevel').value   = student.GRADE_LEVEL;
+  document.getElementById('fSection').value      = student.SECTION_NUMBER;
+  document.getElementById('fClassNum').value     = student.CLASS_NUMBER;
+  document.getElementById('studentModal').classList.remove('hidden');
+}
+
+function closeStudentModal() {
+  document.getElementById('studentModal').classList.add('hidden');
+  _editingStudent = null;
+  clearForm();
+}
+
+function clearForm() {
+  ['fStudentId','fThaiName','fEnglishName','fSection','fClassNum'].forEach(function(id){
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fGradeLevel').value = '';
+  hideMsg('modalError');
+}
+
+function saveStudent() {
+  var data = {
+    studentId:   document.getElementById('fStudentId').value,
+    thaiName:    document.getElementById('fThaiName').value,
+    englishName: document.getElementById('fEnglishName').value,
+    gradeLevel:  document.getElementById('fGradeLevel').value,
+    sectionNumber: document.getElementById('fSection').value,
+    classNumber:   document.getElementById('fClassNum').value,
+  };
+
+  var btn = document.getElementById('modalSaveBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  hideMsg('modalError');
+
+  var action = _editingStudent ? 'updateStudent' : 'createStudent';
+  if (_editingStudent) data.originalId = _editingStudent.STUDENT_ID;
+
+  serverCall(action, data, function(res){
+    btn.disabled = false; btn.textContent = 'Save Student';
+    if (!res.success) { showMsg('modalError', res.message); return; }
+    showToast(_editingStudent ? 'Student updated.' : 'Student created.', 'success');
+    closeStudentModal();
+    loadStudents();
+  });
+}
+
+function toggleStatus(jsonStr, activate) {
+  var studentId = JSON.parse(jsonStr);
+  var action    = activate ? 'reactivateStudent' : 'deactivateStudent';
+  if (!confirm((activate ? 'Reactivate' : 'Deactivate') + ' student ' + studentId + '?')) return;
+  serverCall(action, { studentId: studentId }, function(res){
+    if (!res.success) { showToast(res.message, 'error'); return; }
+    showToast('Student ' + (activate ? 'reactivated' : 'deactivated') + '.', 'success');
+    loadStudents();
+  });
+}
+
+// ── QR Modal ──────────────────────────────────────────────
+function openQRModal(jsonStr) {
+  _qrStudentId = JSON.parse(jsonStr);
+  document.getElementById('qrInfo').textContent = 'Loading QR token for student: ' + _qrStudentId + '…';
+  document.getElementById('qrUrlBox').textContent = '';
+  document.getElementById('qrModal').classList.remove('hidden');
+  serverCall('getStudentTokens', { studentId: _qrStudentId }, function(res){
+    if (!res.success) { document.getElementById('qrInfo').textContent = 'Failed: ' + res.message; return; }
+    var tokens = (res.data||[]).filter(function(t){ return t.IS_ACTIVE===true||String(t.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    if (tokens.length === 0) {
+      document.getElementById('qrInfo').textContent = 'No active QR token. Click Regenerate to create one.';
+      document.getElementById('qrUrlBox').textContent = '';
+    } else {
+      var t = tokens[0];
+      var baseUrl = window.location.href.split('?')[0];
+      var qrUrl   = baseUrl + '?action=student&token=' + t.TOKEN;
+      document.getElementById('qrInfo').textContent = 'Student: ' + _qrStudentId + ' · Expires: ' + (t.EXPIRES_AT||'No expiry');
+      document.getElementById('qrUrlBox').textContent = qrUrl;
+    }
+  });
+}
+
+function closeQRModal() {
+  document.getElementById('qrModal').classList.add('hidden');
+  _qrStudentId = null;
+}
+
+function copyQRUrl() {
+  var url = document.getElementById('qrUrlBox').textContent;
+  if (!url) { showToast('No QR URL to copy.', 'error'); return; }
+  navigator.clipboard && navigator.clipboard.writeText(url)
+    .then(function(){ showToast('QR URL copied!', 'success'); })
+    .catch(function(){ showToast('Could not copy — select and copy manually.', 'warning'); });
+}
+
+function regenerateQR() {
+  if (!_qrStudentId) return;
+  if (!confirm('This will deactivate the existing QR code and create a new one. Continue?')) return;
+  serverCall('generateQRToken', { studentId: _qrStudentId }, function(res){
+    if (!res.success) { showToast(res.message, 'error'); return; }
+    showToast('New QR token generated.', 'success');
+    openQRModal(JSON.stringify(_qrStudentId));
+  });
+}
+
+// ── Utils ─────────────────────────────────────────────────
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function showMsg(id,msg){ var el=document.getElementById(id); if(el){el.textContent=msg;el.classList.remove('hidden');} }
+function hideMsg(id){ var el=document.getElementById(id); if(el){ el.classList.add('hidden'); el.textContent=''; } }
+
+// Init
+loadStudents();
+</script>
+</body>
+</html>

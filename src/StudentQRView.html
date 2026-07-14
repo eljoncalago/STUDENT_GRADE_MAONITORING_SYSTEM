@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Student Record</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;min-height:100vh;color:#1e293b}
+.container{max-width:480px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,.08);margin-bottom:16px}
+.header{text-align:center;padding:24px 20px 16px;background:linear-gradient(135deg,#1a237e 0%,#283593 100%);color:#fff;border-radius:16px;margin-bottom:16px}
+.school-name{font-size:13px;opacity:.8;margin-bottom:4px}
+.student-name{font-size:20px;font-weight:700;margin-bottom:4px}
+.student-id{font-size:13px;opacity:.75}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.info-item label{font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.info-item .value{font-size:15px;font-weight:600;color:#1e293b;margin-top:2px}
+.term-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:10px}
+.term-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.term-name{font-size:13px;font-weight:600;color:#374151}
+.badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
+.badge-pass{background:#d1fae5;color:#065f46}
+.badge-fail{background:#fee2e2;color:#991b1b}
+.badge-missing{background:#fef3c7;color:#92400e}
+.badge-incomplete{background:#f3f4f6;color:#6b7280}
+.term-score{font-size:22px;font-weight:700;color:#1e293b}
+.term-sub{font-size:11px;color:#64748b}
+.overall-card{background:linear-gradient(135deg,#1a237e,#3949ab);color:#fff;border-radius:14px;padding:20px;text-align:center;margin-bottom:16px}
+.overall-label{font-size:12px;opacity:.75;margin-bottom:4px}
+.overall-score{font-size:40px;font-weight:800;line-height:1}
+.overall-status{font-size:16px;font-weight:700;margin-top:8px}
+.overall-sub{font-size:12px;opacity:.65;margin-top:4px}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;font-size:15px;font-weight:600;text-align:center;border:none;cursor:pointer;margin-bottom:10px;transition:.2s}
+.btn-record{background:#1a237e;color:#fff}
+.btn-record:hover{background:#283593}
+.btn-exit{background:#fff;color:#ef4444;border:2px solid #ef4444}
+.btn-exit:hover{background:#fef2f2}
+.btn-back{background:#f1f5f9;color:#475569}
+.btn-back:hover{background:#e2e8f0}
+.section-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:12px}
+/* Auth overlay */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.7);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.auth-card{background:#fff;border-radius:20px;padding:28px;width:100%;max-width:360px;text-align:center}
+.auth-title{font-size:20px;font-weight:700;color:#1e293b;margin-bottom:6px}
+.auth-sub{font-size:13px;color:#64748b;margin-bottom:20px}
+.auth-input{width:100%;padding:14px;border:2px solid #e2e8f0;border-radius:10px;font-size:18px;text-align:center;letter-spacing:.25em;margin-bottom:14px;outline:none;transition:.2s}
+.auth-input:focus{border-color:#1a237e}
+.auth-btn{background:#1a237e;color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:600;width:100%;cursor:pointer;margin-bottom:10px}
+.auth-cancel{color:#64748b;background:none;border:none;font-size:13px;cursor:pointer;width:100%;padding:4px}
+/* Score form */
+.score-form{display:none}
+.score-form.active{display:block}
+.form-group{margin-bottom:14px}
+.form-group label{font-size:12px;font-weight:600;color:#64748b;display:block;margin-bottom:4px}
+.form-group select,.form-group input[type=number]{width:100%;padding:12px;border:2px solid #e2e8f0;border-radius:10px;font-size:15px;outline:none;transition:.2s}
+.form-group select:focus,.form-group input[type=number]:focus{border-color:#1a237e}
+.score-hint{font-size:11px;color:#94a3b8;margin-top:4px}
+.confirm-row{display:flex;gap:10px}
+.confirm-row .btn{flex:1;margin-bottom:0}
+.btn-confirm{background:#16a34a;color:#fff}
+.btn-cancel-score{background:#f1f5f9;color:#475569}
+.loading{text-align:center;padding:40px;color:#94a3b8;font-size:14px}
+.error-msg{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:12px;font-size:13px;margin-bottom:12px;display:none}
+.success-msg{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:12px;font-size:13px;margin-bottom:12px;display:none}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid #e2e8f0;border-top-color:#1a237e;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+.tab-row{display:flex;gap:8px;margin-bottom:16px}
+.tab-btn{flex:1;padding:10px;border:2px solid #e2e8f0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:#475569;transition:.2s}
+.tab-btn.active{border-color:#1a237e;background:#1a237e;color:#fff}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <div class="loading" id="loadingState"><span class="spinner"></span> Loading student data…</div>
+  <div id="mainContent" class="hidden"></div>
+  <div id="errorState" class="hidden">
+    <div class="card" style="text-align:center;padding:40px">
+      <div style="font-size:48px;margin-bottom:16px">⚠️</div>
+      <h2 id="errorTitle" style="color:#1e293b;margin-bottom:8px">Error</h2>
+      <p id="errorMsg" style="color:#64748b;font-size:14px;line-height:1.5"></p>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Auth Overlay -->
+<div class="overlay hidden" id="authOverlay">
+  <div class="auth-card">
+    <div style="font-size:36px;margin-bottom:10px">🔐</div>
+    <div class="auth-title">Admin Authentication</div>
+    <div class="auth-sub">Enter your admin passcode to record scores for this student.</div>
+    <div class="error-msg" id="authError"></div>
+    <input type="password" class="auth-input" id="passcodeInput" placeholder="••••••" maxlength="20"
+           autocomplete="current-password" inputmode="numeric">
+    <button class="auth-btn" id="authSubmitBtn" onclick="submitPasscode()">Verify Passcode</button>
+    <button class="auth-cancel" onclick="closeAuth()">Cancel</button>
+  </div>
+</div>
+
+<script>
+var QR_TOKEN = '<?= qrToken ?>';
+var studentData = null;
+var sessionToken = null;
+var termsData = [];
+var selectedActivity = null;
+
+// ── Utilities ──────────────────────────────────────────────
+/**
+ * Previously called `google.script.run.doPost({ postData: {...} })`.
+ * `doPost` returns a ContentService.TextOutput, which google.script.run
+ * cannot deserialize back to the browser — every call here (QR data
+ * load, passcode verification, score recording) silently failed with
+ * a generic error. Now calls `dispatchAction` directly, which returns
+ * a plain object and matches the pattern used by `serverCall` in
+ * Scripts.html.
+ */
+function post(action, data, cb) {
+  google.script.run
+    .withSuccessHandler(cb)
+    .withFailureHandler(function(e){ cb({ success:false, message: e.message }); })
+    .dispatchAction(action, data);
+}
+
+function show(id){ var el=document.getElementById(id); if(el) el.classList.remove('hidden'); }
+function hide(id){ var el=document.getElementById(id); if(el) el.classList.add('hidden'); }
+function setHtml(id,v){ var el=document.getElementById(id); if(el) el.innerHTML=v; }
+function txt(id,v){ var el=document.getElementById(id); if(el) el.textContent=v; }
+
+// ── Bootstrap ─────────────────────────────────────────────
+function loadStudentData() {
+  post('getQRStudentData', { token: QR_TOKEN }, function(res){
+    hide('loadingState');
+    if (!res.success) {
+      showError('Access Denied', res.message || 'Invalid or expired QR code.');
+      return;
+    }
+    studentData = res.data;
+    renderMainView(res.data);
+    show('mainContent');
+  });
+}
+
+// ── Render main student view ──────────────────────────────
+function renderMainView(data) {
+  var s     = data.student;
+  var grade = data.grade;
+  var html  = '';
+
+  // Header
+  var overallScore = grade.overallWeightedScore !== null ? grade.overallWeightedScore.toFixed(1) + '%' : '—';
+  var overallStatus = grade.overallStatus || '—';
+  var statusClass   = overallStatus === 'PASS' ? '#22c55e' : overallStatus === 'FAIL' ? '#ef4444' : '#94a3b8';
+
+  html += '<div class="header">';
+  html +=   '<div class="school-name" id="schoolNameHdr">Student Grade Report</div>';
+  html +=   '<div class="student-name">' + esc(s.THAI_NAME || s.ENGLISH_NAME) + '</div>';
+  html +=   '<div class="student-id">' + esc(s.ENGLISH_NAME) + ' · ID: ' + esc(s.STUDENT_ID) + '</div>';
+  html += '</div>';
+
+  html += '<div class="info-grid card">';
+  html +=   infoItem('Grade Level', s.GRADE_LEVEL);
+  html +=   infoItem('Section', s.SECTION_NUMBER);
+  html +=   infoItem('Class No.', s.CLASS_NUMBER);
+  html +=   infoItem('Status', s.STATUS);
+  html += '</div>';
+
+  html += '<div class="overall-card">';
+  html +=   '<div class="overall-label">OVERALL WEIGHTED SCORE</div>';
+  html +=   '<div class="overall-score">' + overallScore + '</div>';
+  html +=   '<div class="overall-status" style="color:' + statusClass + '">' + overallStatus + '</div>';
+  html +=   '<div class="overall-sub">Completion: ' + grade.completionPercent + '% · Missing: ' + grade.missingCount + ' activities</div>';
+  html += '</div>';
+
+  // Tab navigation
+  html += '<div class="tab-row">';
+  html +=   '<button class="tab-btn active" id="tabViewBtn" onclick="switchTab(\'view\')">📊 View Scores</button>';
+  html +=   '<button class="tab-btn" id="tabRecordBtn" onclick="switchTab(\'record\')">✏️ Record Score</button>';
+  html += '</div>';
+
+  // VIEW tab — term breakdown
+  html += '<div id="viewTab">';
+  var terms = grade.terms || [];
+  if (terms.length === 0) {
+    html += '<div class="card" style="text-align:center;color:#94a3b8;padding:30px;">No grading terms set up.</div>';
+  }
+  terms.forEach(function(term) {
+    var statusBadge = term.passFailStatus === 'PASS' ? 'badge-pass' : term.passFailStatus === 'FAIL' ? 'badge-fail' : 'badge-incomplete';
+    var statusLabel = term.passFailStatus || (term.totalActivities === 0 ? 'NO ACTIVITIES' : 'IN PROGRESS');
+    html += '<div class="term-card">';
+    html +=   '<div class="term-header">';
+    html +=     '<span class="term-name">' + esc(term.termName) + ' (' + term.weight + '%)</span>';
+    html +=     '<span class="badge ' + statusBadge + '">' + statusLabel + '</span>';
+    html +=   '</div>';
+    html +=   '<div class="term-score">' + (term.rawPercentage !== null ? term.rawPercentage.toFixed(1) : '—') + '%';
+    html +=     '<span class="term-sub"> raw · Weighted: ' + (term.weightedScore !== null ? term.weightedScore.toFixed(2) : '—') + '</span>';
+    html +=   '</div>';
+    html +=   '<div style="font-size:11px;color:#94a3b8;margin-top:4px;">';
+    html +=     'Activities: ' + term.recordedCount + '/' + term.totalActivities + ' recorded';
+    if (term.missingCount > 0) html += ' · <span style="color:#f59e0b;">' + term.missingCount + ' missing</span>';
+    html += '</div>';
+
+    // Activity breakdown
+    if (term.activities && term.activities.length > 0) {
+      html += '<div style="margin-top:10px;border-top:1px solid #e2e8f0;padding-top:10px;">';
+      term.activities.forEach(function(act) {
+        var scoreDisp = act.isMissing ? '<span style="color:#f59e0b">MISSING</span>' : act.rawScore + '/' + act.maxScore;
+        html += '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;">';
+        html +=   '<span>' + esc(act.activityName) + ' <span style="color:#94a3b8">(' + act.activityType + ')</span></span>';
+        html +=   '<span>' + scoreDisp + '</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>'; // #viewTab
+
+  // RECORD tab — score entry form (hidden initially)
+  html += '<div id="recordTab" class="hidden">';
+  html += '<div class="card"><div id="recordContent">';
+  html += '<div style="font-size:13px;color:#475569;margin-bottom:14px;">Select an activity to record a score for <strong>' + esc(s.THAI_NAME) + '</strong>.</div>';
+  html += '<div id="recordFormInner"><button class="btn btn-record" onclick="startRecord()">🔐 Authenticate to Record</button></div>';
+  html += '</div></div>';
+  html += '</div>'; // #recordTab
+
+  // Exit button
+  html += '<button class="btn btn-exit" onclick="exitSession()" style="margin-top:8px;">Exit / Sign Out</button>';
+
+  setHtml('mainContent', html);
+}
+
+function infoItem(label, value) {
+  return '<div class="info-item"><label>' + esc(label) + '</label><div class="value">' + esc(String(value||'—')) + '</div></div>';
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Tab switching ─────────────────────────────────────────
+function switchTab(tab) {
+  var viewTab   = document.getElementById('viewTab');
+  var recordTab = document.getElementById('recordTab');
+  var tabViewBtn   = document.getElementById('tabViewBtn');
+  var tabRecordBtn = document.getElementById('tabRecordBtn');
+  if (tab === 'view') {
+    if(viewTab)   viewTab.classList.remove('hidden');
+    if(recordTab) recordTab.classList.add('hidden');
+    if(tabViewBtn)   tabViewBtn.classList.add('active');
+    if(tabRecordBtn) tabRecordBtn.classList.remove('active');
+  } else {
+    if(viewTab)   viewTab.classList.add('hidden');
+    if(recordTab) recordTab.classList.remove('hidden');
+    if(tabViewBtn)   tabViewBtn.classList.remove('active');
+    if(tabRecordBtn) tabRecordBtn.classList.add('active');
+    if (sessionToken) buildScoreForm();
+  }
+}
+
+// ── Authentication ────────────────────────────────────────
+function startRecord() {
+  if (sessionToken) {
+    buildScoreForm();
+    return;
+  }
+  document.getElementById('authOverlay').classList.remove('hidden');
+  document.getElementById('passcodeInput').value = '';
+  setTimeout(function(){ document.getElementById('passcodeInput').focus(); }, 150);
+}
+
+document.addEventListener('keydown', function(e){
+  var overlay = document.getElementById('authOverlay');
+  if (!overlay.classList.contains('hidden') && e.key === 'Enter') submitPasscode();
+});
+
+function closeAuth() {
+  document.getElementById('authOverlay').classList.add('hidden');
+  hideMsg('authError');
+}
+
+function submitPasscode() {
+  var passcode = document.getElementById('passcodeInput').value.trim();
+  if (!passcode) { showMsg('authError', 'Please enter your passcode.'); return; }
+
+  var btn = document.getElementById('authSubmitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Verifying…';
+  hideMsg('authError');
+
+  post('verifyAdminPasscode', { passcode: passcode }, function(res){
+    btn.disabled = false;
+    btn.textContent = 'Verify Passcode';
+    if (!res.success) {
+      showMsg('authError', res.message || 'Incorrect passcode. Please try again.');
+      document.getElementById('passcodeInput').value = '';
+      document.getElementById('passcodeInput').focus();
+      return;
+    }
+    sessionToken = res.data.sessionToken;
+    closeAuth();
+    buildScoreForm();
+  });
+}
+
+// ── Score Recording Form ──────────────────────────────────
+function buildScoreForm() {
+  var inner = document.getElementById('recordFormInner');
+  if (!inner) return;
+  inner.innerHTML = '<span class="spinner"></span> Loading activities…';
+
+  post('getQRTermsAndActivities', { qrToken: QR_TOKEN, sessionToken: sessionToken }, function(res){
+    if (!res.success) {
+      // Session may have expired
+      sessionToken = null;
+      inner.innerHTML = '<div class="error-msg" style="display:block;">' + esc(res.message) + '</div>'
+                      + '<button class="btn btn-record" onclick="startRecord()">🔐 Re-authenticate</button>';
+      return;
+    }
+    termsData = res.data || [];
+    renderScoreForm(inner);
+  });
+}
+
+function renderScoreForm(container) {
+  var html = '';
+  html += '<div class="form-group"><label>Select Activity</label>';
+  html += '<select id="activitySelect" onchange="onActivitySelect()">';
+  html += '<option value="">— Choose an activity —</option>';
+  termsData.forEach(function(term){
+    if (!term.activities || term.activities.length === 0) return;
+    html += '<optgroup label="' + esc(term.TERM_NAME) + ' (' + term.WEIGHT_PERCENT + '%)">';
+    term.activities.forEach(function(act){
+      var current = act.currentScore !== null ? ' [current: ' + act.currentScore + ']' : ' [missing]';
+      html += '<option value="' + esc(act.ACTIVITY_ID) + '" data-max="' + act.MAX_SCORE + '" data-current="' + (act.currentScore !== null ? act.currentScore : '') + '">'
+            + esc(act.ACTIVITY_NAME) + current + '</option>';
+    });
+    html += '</optgroup>';
+  });
+  html += '</select></div>';
+  html += '<div id="scoreInputGroup" class="hidden">';
+  html +=   '<div class="form-group">';
+  html +=     '<label id="scoreLabel">Raw Score</label>';
+  html +=     '<input type="number" id="scoreInput" min="0" step="0.5" placeholder="Enter score or leave blank for MISSING">';
+  html +=     '<div class="score-hint" id="scoreHint">Blank = MISSING (not recorded) · 0 = recorded zero</div>';
+  html +=   '</div>';
+  html +=   '<div class="confirm-row">';
+  html +=     '<button class="btn btn-confirm" onclick="submitScore()">✅ Record Score</button>';
+  html +=     '<button class="btn btn-cancel-score" onclick="cancelScore()">Cancel</button>';
+  html +=   '</div>';
+  html += '</div>';
+  html += '<div id="scoreSuccessMsg" class="success-msg" style="display:none;"></div>';
+  container.innerHTML = html;
+}
+
+function onActivitySelect() {
+  var sel   = document.getElementById('activitySelect');
+  var group = document.getElementById('scoreInputGroup');
+  var label = document.getElementById('scoreLabel');
+  var hint  = document.getElementById('scoreHint');
+  var inp   = document.getElementById('scoreInput');
+  if (!sel) return;
+  var opt = sel.options[sel.selectedIndex];
+  if (!opt || !opt.value) { if(group) group.classList.add('hidden'); return; }
+  var maxScore = opt.getAttribute('data-max') || '?';
+  var current  = opt.getAttribute('data-current');
+  if(label) label.textContent = 'Raw Score (max: ' + maxScore + ')';
+  if(inp)   { inp.max = maxScore; inp.value = current || ''; inp.placeholder = 'Enter score (0–' + maxScore + ') or blank'; }
+  if(hint)  hint.textContent = 'Blank = MISSING · 0 = recorded zero · Max: ' + maxScore;
+  if(group) group.classList.remove('hidden');
+}
+
+function cancelScore() {
+  var sel = document.getElementById('activitySelect');
+  if(sel) sel.value = '';
+  var group = document.getElementById('scoreInputGroup');
+  if(group) group.classList.add('hidden');
+}
+
+function submitScore() {
+  var sel      = document.getElementById('activitySelect');
+  var inp      = document.getElementById('scoreInput');
+  var successDiv = document.getElementById('scoreSuccessMsg');
+  if (!sel || !inp || !sel.value) return;
+
+  var activityId = sel.value;
+  var rawScore   = inp.value === '' ? '' : Number(inp.value);
+
+  post('recordQRStudentScore', {
+    qrToken:      QR_TOKEN,
+    sessionToken: sessionToken,
+    activityId:   activityId,
+    rawScore:     rawScore,
+  }, function(res){
+    if (!res.success) {
+      if (res.errorCode === 'SESSION_EXPIRED') { sessionToken = null; }
+      if(successDiv){ successDiv.style.display='none'; }
+      var errDiv = document.getElementById('scoreInputGroup');
+      // show inline error
+      var errEl = document.getElementById('inlineScoreErr');
+      if (!errEl) {
+        errEl = document.createElement('div');
+        errEl.id = 'inlineScoreErr';
+        errEl.className = 'error-msg';
+        errEl.style.display = 'none';
+        if(errDiv) errDiv.prepend(errEl);
+      }
+      errEl.textContent = res.message;
+      errEl.style.display = 'block';
+      return;
+    }
+    // Success — show success and reload grade display
+    var opt      = sel.options[sel.selectedIndex];
+    var actName  = opt ? opt.text.split(' [')[0] : 'Activity';
+    var scoreStr = rawScore === '' ? 'MISSING' : String(rawScore);
+    if(successDiv) { successDiv.textContent = '✅ Score recorded: ' + actName + ' = ' + scoreStr; successDiv.style.display='block'; }
+    cancelScore();
+    // Refresh the grade display
+    setTimeout(function(){
+      post('getQRStudentData', { token: QR_TOKEN }, function(r){
+        if (r.success) { studentData = r.data; renderMainView(r.data); switchTab('record'); buildScoreForm(); }
+      });
+    }, 1200);
+  });
+}
+
+// ── Exit ─────────────────────────────────────────────────
+function exitSession() {
+  if (sessionToken) {
+    post('clearAdminSession', { sessionToken: sessionToken }, function(){});
+    sessionToken = null;
+  }
+  document.getElementById('mainContent').innerHTML =
+    '<div class="card" style="text-align:center;padding:40px;">' +
+    '<div style="font-size:48px;margin-bottom:16px">👋</div>' +
+    '<h3 style="color:#1e293b;margin-bottom:8px">Session Ended</h3>' +
+    '<p style="color:#64748b;font-size:14px">This QR session has been closed. Close this tab or scan a QR code again.</p>' +
+    '</div>';
+}
+
+// ── Error state ───────────────────────────────────────────
+function showError(title, msg) {
+  hide('loadingState');
+  show('errorState');
+  txt('errorTitle', title);
+  txt('errorMsg', msg);
+}
+
+function showMsg(id, msg) { var el=document.getElementById(id); if(el){el.textContent=msg;el.style.display='block';} }
+function hideMsg(id) { var el=document.getElementById(id); if(el) el.style.display='none'; }
+
+// ── Init ─────────────────────────────────────────────────
+loadStudentData();
+</script>
+</body>
+</html>

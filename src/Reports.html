@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="reports-page">
+
+<div class="page-header">
+  <h2 class="page-title">Grade Reports</h2>
+  <p class="page-sub">View section, grade level, and student search reports with pass/fail analysis.</p>
+</div>
+
+<!-- Report Type Tabs -->
+<div class="tab-row mb-20">
+  <button class="tab-btn active" onclick="showReportTab('section')">📂 Section Report</button>
+  <button class="tab-btn" onclick="showReportTab('gradeLevel')">🏫 Grade Level Report</button>
+  <button class="tab-btn" onclick="showReportTab('search')">🔍 Student Search</button>
+  <button class="tab-btn" onclick="showReportTab('passfail')">📊 Pass / Fail Report</button>
+</div>
+
+<!-- ── SECTION REPORT ─────────────────────────────────── -->
+<div id="tab-section">
+  <div class="card mb-16">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Grade Level</label>
+        <select id="secGrade" class="form-control">
+          <option value="">Select…</option>
+          <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+          <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+        </select>
+      </div>
+      <div class="form-group" style="min-width:120px">
+        <label class="form-label">Section Number</label>
+        <input type="number" id="secSection" class="form-control" min="1" placeholder="e.g. 1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Filter by Outcome</label>
+        <select id="secStatusFilter" class="form-control">
+          <option value="ALL">All Students</option>
+          <option value="PASS">Passing Only</option>
+          <option value="FAIL">Failing Only</option>
+          <option value="MISSING">Missing Scores</option>
+        </select>
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="runSectionReport()">Generate Report</button>
+      </div>
+    </div>
+  </div>
+  <div class="hidden" id="secReportResult">
+    <div id="secReportMeta" class="report-meta-bar mb-12"></div>
+    <div class="table-wrapper card">
+      <table class="data-table" id="secReportTable">
+        <thead id="secReportHead"></thead>
+        <tbody id="secReportBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── GRADE LEVEL REPORT ─────────────────────────────── -->
+<div id="tab-gradeLevel" class="hidden">
+  <div class="card mb-16">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Grade Level</label>
+        <select id="glGrade" class="form-control">
+          <option value="">Select…</option>
+          <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+          <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Filter by Outcome</label>
+        <select id="glStatusFilter" class="form-control">
+          <option value="ALL">All Students</option>
+          <option value="PASS">Passing Only</option>
+          <option value="FAIL">Failing Only</option>
+          <option value="MISSING">Missing Scores</option>
+        </select>
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="runGradeLevelReport()">Generate Report</button>
+      </div>
+    </div>
+  </div>
+  <div class="hidden" id="glReportResult">
+    <div id="glReportMeta" class="report-meta-bar mb-12"></div>
+    <div class="table-wrapper card" id="glReportTableWrapper"></div>
+  </div>
+</div>
+
+<!-- ── STUDENT SEARCH ─────────────────────────────────── -->
+<div id="tab-search" class="hidden">
+  <div class="card mb-16">
+    <div class="form-row">
+      <div class="form-group flex-1">
+        <label class="form-label">Search by ID or Name</label>
+        <input type="text" id="searchQuery" class="form-control" placeholder="Enter student ID, Thai name, or English name (min 2 chars)…"
+               onkeydown="if(event.key==='Enter')runSearchReport()">
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="runSearchReport()">Search</button>
+      </div>
+    </div>
+  </div>
+  <div class="hidden" id="searchReportResult">
+    <div class="table-wrapper card" id="searchTableWrapper"></div>
+  </div>
+</div>
+
+<!-- ── PASS/FAIL REPORT ───────────────────────────────── -->
+<div id="tab-passfail" class="hidden">
+  <div class="card mb-16">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Grade Level</label>
+        <select id="pfGrade" class="form-control">
+          <option value="">All Grades</option>
+          <option value="M1">M1</option><option value="M2">M2</option><option value="M3">M3</option>
+          <option value="M4">M4</option><option value="M5">M5</option><option value="M6">M6</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Outcome</label>
+        <select id="pfOutcome" class="form-control">
+          <option value="FAIL">Failing</option>
+          <option value="PASS">Passing</option>
+          <option value="MISSING">Has Missing Scores</option>
+        </select>
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="runPassFailReport()">Generate Report</button>
+      </div>
+    </div>
+  </div>
+  <div class="hidden" id="pfReportResult">
+    <div id="pfReportMeta" class="report-meta-bar mb-12"></div>
+    <div class="table-wrapper card" id="pfTableWrapper"></div>
+  </div>
+</div>
+
+</div>
+<?!= include('Scripts'); ?>
+<style>
+.tab-row{display:flex;gap:8px;flex-wrap:wrap}
+.tab-btn{padding:10px 18px;border:2px solid #e2e8f0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:#475569;transition:.2s}
+.tab-btn.active{border-color:#1a237e;background:#1a237e;color:#fff}
+.mb-20{margin-bottom:20px}.mb-16{margin-bottom:16px}.mb-12{margin-bottom:12px}
+.report-meta-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.meta-pill{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:#e0e7ff;color:#3730a3}
+.meta-pill.pass{background:#d1fae5;color:#065f46}
+.meta-pill.fail{background:#fee2e2;color:#991b1b}
+.meta-pill.warn{background:#fef3c7;color:#92400e}
+.flex-1{flex:1}
+.badge-pass2{background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}
+.badge-fail2{background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}
+</style>
+<script>
+function showReportTab(tab) {
+  var tabs = ['section','gradeLevel','search','passfail'];
+  tabs.forEach(function(t){ document.getElementById('tab-'+t).classList.toggle('hidden', t!==tab); });
+  document.querySelectorAll('.tab-btn').forEach(function(b,i){ b.classList.toggle('active', i===tabs.indexOf(tab)); });
+}
+
+// ── Section Report ─────────────────────────────────────
+function runSectionReport() {
+  var grade   = document.getElementById('secGrade').value;
+  var section = document.getElementById('secSection').value;
+  var filter  = document.getElementById('secStatusFilter').value;
+  if (!grade||!section) { showToast('Please select grade level and section number.','warning'); return; }
+
+  serverCall('generateSectionReport', { gradeLevel:grade, sectionNumber:section, statusFilter:filter }, function(res){
+    if (!res.success) { showToast(res.message,'error'); return; }
+    renderReport('sec', res.data, 'Section '+section+' — Grade '+grade);
+    document.getElementById('secReportResult').classList.remove('hidden');
+    document.getElementById('secReportResult').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+}
+
+// ── Grade Level Report ─────────────────────────────────
+function runGradeLevelReport() {
+  var grade  = document.getElementById('glGrade').value;
+  var filter = document.getElementById('glStatusFilter').value;
+  if (!grade) { showToast('Please select a grade level.','warning'); return; }
+
+  serverCall('generateGradeLevelReport', { gradeLevel:grade, statusFilter:filter }, function(res){
+    if (!res.success) { showToast(res.message,'error'); return; }
+    var wrapper = document.getElementById('glReportTableWrapper');
+    wrapper.innerHTML = buildReportTable(res.data.rows);
+    buildMetaBar('glReportMeta', res.data.meta, 'Grade '+grade);
+    document.getElementById('glReportResult').classList.remove('hidden');
+  });
+}
+
+// ── Student Search ─────────────────────────────────────
+function runSearchReport() {
+  var q = document.getElementById('searchQuery').value.trim();
+  if (q.length < 2) { showToast('Search query must be at least 2 characters.','warning'); return; }
+
+  serverCall('searchStudentReport', { query:q }, function(res){
+    if (!res.success) { showToast(res.message,'error'); return; }
+    var wrapper = document.getElementById('searchTableWrapper');
+    wrapper.innerHTML = '<div style="padding:12px;font-size:13px;color:#475569;">Found '+res.data.meta.totalStudents+' student(s)</div>' + buildReportTable(res.data.rows);
+    document.getElementById('searchReportResult').classList.remove('hidden');
+  });
+}
+
+// ── Pass/Fail Report ───────────────────────────────────
+function runPassFailReport() {
+  var grade   = document.getElementById('pfGrade').value;
+  var outcome = document.getElementById('pfOutcome').value;
+
+  serverCall('getPassFailReport', { gradeLevel:grade, outcome:outcome }, function(res){
+    if (!res.success) { showToast(res.message,'error'); return; }
+    var wrapper = document.getElementById('pfTableWrapper');
+    wrapper.innerHTML = buildReportTable(res.data.rows);
+    buildMetaBar('pfReportMeta', res.data.meta, outcome + (grade?' — '+grade:' — All Grades'));
+    document.getElementById('pfReportResult').classList.remove('hidden');
+  });
+}
+
+// ── Shared Table Builder ───────────────────────────────
+function renderReport(prefix, data, title) {
+  buildMetaBar(prefix+'ReportMeta', data.meta, title);
+  document.getElementById(prefix+'ReportBody').innerHTML = '';
+  document.getElementById(prefix+'ReportHead').innerHTML = '';
+
+  var tableHtml = buildReportTable(data.rows);
+  var tableEl   = document.getElementById(prefix+'ReportTable');
+  if (tableEl) {
+    var tmp = document.createElement('div');
+    tmp.innerHTML = tableHtml;
+    var srcTable = tmp.querySelector('table');
+    if (srcTable) {
+      tableEl.innerHTML = srcTable.innerHTML;
+    }
+  } else {
+    // fallback
+    document.getElementById(prefix+'ReportResult').querySelector('.table-wrapper').innerHTML = tableHtml;
+  }
+}
+
+function buildReportTable(rows) {
+  if (!rows || rows.length === 0) {
+    return '<div style="padding:24px;text-align:center;color:#94a3b8;font-size:14px;">No students found.</div>';
+  }
+  // Get term column names from first row
+  var firstRow  = rows[0];
+  var termCols  = (firstRow.terms||[]).map(function(t){ return { id:t.termId, name:t.termName.substring(0,20), weight:t.weight }; });
+
+  var headerCols = ['#','ID','Thai Name','English Name','Grade','Sec','Class#'];
+  termCols.forEach(function(tc){ headerCols.push(tc.name+' ('+tc.weight+'%)'); });
+  headerCols.push('Overall %', 'Status', 'Missing');
+
+  var html = '<table class="data-table"><thead><tr>'
+    + headerCols.map(function(h){ return '<th>'+esc(h)+'</th>'; }).join('') + '</tr></thead><tbody>';
+
+  rows.forEach(function(r, i){
+    var statusBadge = r.overallStatus==='PASS'
+      ? '<span class="badge-pass2">PASS</span>'
+      : r.overallStatus==='FAIL'
+        ? '<span class="badge-fail2">FAIL</span>'
+        : '<span style="color:#94a3b8;font-size:11px">—</span>';
+
+    html += '<tr>';
+    html += '<td>'+(i+1)+'</td>';
+    html += '<td class="font-mono">'+esc(r.STUDENT_ID||r.studentId||'')+'</td>';
+    html += '<td>'+esc(r.THAI_NAME||'')+'</td>';
+    html += '<td>'+esc(r.ENGLISH_NAME||'')+'</td>';
+    html += '<td>'+esc(r.GRADE_LEVEL||'')+'</td>';
+    html += '<td>'+esc(r.SECTION_NUMBER||'')+'</td>';
+    html += '<td>'+esc(r.CLASS_NUMBER||'')+'</td>';
+
+    // Term columns
+    (r.terms||[]).forEach(function(t){
+      var pct = t.rawPercentage !== null && t.rawPercentage !== undefined ? t.rawPercentage.toFixed(1)+'%' : '—';
+      var cls = t.passFailStatus==='PASS' ? 'color:#16a34a' : t.passFailStatus==='FAIL' ? 'color:#dc2626' : 'color:#94a3b8';
+      html += '<td style="'+cls+'">'+pct+(t.missingCount>0?' <span style="color:#f59e0b;font-size:10px">('+t.missingCount+'⚠)</span>':'')+'</td>';
+    });
+
+    html += '<td><strong>'+(r.overallWeightedScore!==null&&r.overallWeightedScore!==undefined?r.overallWeightedScore.toFixed(1)+'%':'—')+'</strong></td>';
+    html += '<td>'+statusBadge+'</td>';
+    html += '<td style="color:'+(r.missingCount>0?'#f59e0b':'#94a3b8')+'">'+r.missingCount+'</td>';
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  return html;
+}
+
+function buildMetaBar(id, meta, title) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML =
+    '<span class="meta-pill">'+esc(title)+'</span>' +
+    '<span class="meta-pill">Total: '+meta.totalStudents+'</span>' +
+    (meta.passing!==undefined ? '<span class="meta-pill pass">Passing: '+meta.passing+'</span>' : '') +
+    (meta.failing!==undefined ? '<span class="meta-pill fail">Failing: '+meta.failing+'</span>' : '') +
+    (meta.missing!==undefined ? '<span class="meta-pill warn">Missing Scores: '+meta.missing+'</span>' : '');
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Overview of students, scores, and academic performance</p>
+  </div>
+  <div class="page-header-actions">
+    <button class="btn btn-secondary btn-sm" onclick="loadDashboardStats()">
+      <span class="nav-icon">↻</span> Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Stats Grid with skeleton loading -->
+<div class="stats-grid" id="statsGrid">
+  <div class="stat-card">
+    <div class="stat-icon">🎓</div>
+    <div class="stat-value" id="statTotalStudents"><div class="skeleton" style="height:28px;width:60px;"></div></div>
+    <div class="stat-label">Active Students</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📚</div>
+    <div class="stat-value" id="statGradeLevels"><div class="skeleton" style="height:28px;width:40px;"></div></div>
+    <div class="stat-label">Grade Levels</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🏫</div>
+    <div class="stat-value" id="statSections"><div class="skeleton" style="height:28px;width:40px;"></div></div>
+    <div class="stat-label">Sections</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📝</div>
+    <div class="stat-value" id="statActivities"><div class="skeleton" style="height:28px;width:40px;"></div></div>
+    <div class="stat-label">Activities</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">✅</div>
+    <div class="stat-value stat-pass" id="statPassing"><div class="skeleton" style="height:28px;width:50px;"></div></div>
+    <div class="stat-label">Passing</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">❌</div>
+    <div class="stat-value stat-fail" id="statFailing"><div class="skeleton" style="height:28px;width:50px;"></div></div>
+    <div class="stat-label">Failing</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">⚠️</div>
+    <div class="stat-value stat-warn" id="statMissing"><div class="skeleton" style="height:28px;width:50px;"></div></div>
+    <div class="stat-label">Missing Scores</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📊</div>
+    <div class="stat-value stat-avg" id="statAvgScore"><div class="skeleton" style="height:28px;width:50px;"></div></div>
+    <div class="stat-label">Avg Score</div>
+  </div>
+</div>
+
+<!-- Grade level breakdown -->
+<div class="card mb-6">
+  <div class="card-header">
+    <div class="card-title">Performance by Grade Level</div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table" id="gradeBreakdownTable">
+      <thead>
+        <tr>
+          <th>Grade</th>
+          <th>Students</th>
+          <th>Passing</th>
+          <th>Failing</th>
+          <th>Missing</th>
+          <th>Avg Score</th>
+        </tr>
+      </thead>
+      <tbody id="gradeBreakdownBody">
+        <tr><td colspan="6"><div class="skeleton" style="height:14px;width:100%;"></div></div></tr>
+        <tr><td colspan="6"><div class="skeleton" style="height:14px;width:100%;"></div></div></tr>
+        <tr><td colspan="6"><div class="skeleton" style="height:14px;width:100%;"></div></div></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recent activity summary -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;" id="summaryCards">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Scoring Progress</div>
+    </div>
+    <div id="scoringProgress">
+      <div class="skeleton" style="height:20px;width:100%;margin-bottom:8px;"></div>
+      <div class="skeleton" style="height:20px;width:80%;margin-bottom:8px;"></div>
+      <div class="skeleton" style="height:20px;width:60%;"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Term Summary</div>
+    </div>
+    <div id="termSummary">
+      <div class="skeleton" style="height:20px;width:100%;margin-bottom:8px;"></div>
+      <div class="skeleton" style="height:20px;width:80%;margin-bottom:8px;"></div>
+      <div class="skeleton" style="height:20px;width:60%;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Load dashboard stats on page enter
+(function () {
+  loadDashboardStats();
+})();
+
+function loadDashboardStats() {
+  showStatSkeleton('statsGrid');
+
+  serverCall('getDashboardStats', {}, function (res) {
+    if (!res || !res.success) {
+      showToast('Failed to load stats: ' + (res ? res.message : 'error'), 'error');
+      setText('statTotalStudents', '—');
+      setText('statGradeLevels', '—');
+      setText('statSections', '—');
+      setText('statActivities', '—');
+      setText('statPassing', '—');
+      setText('statFailing', '—');
+      setText('statMissing', '—');
+      setText('statAvgScore', '—');
+      return;
+    }
+
+    var s = res.data;
+    setText('statTotalStudents', s.totalStudents);
+    setText('statGradeLevels', s.totalGradeLevels);
+    setText('statSections', s.totalSections);
+    setText('statActivities', s.totalActivities);
+    setText('statPassing', s.totalPassing);
+    setText('statFailing', s.totalFailing);
+    setText('statMissing', s.studentsWithMissing);
+    setText('statAvgScore', s.averageOverallScore !== null ? fmtPct(s.averageOverallScore) : '—');
+
+    // Render grade-level breakdown
+    renderGradeBreakdown(s);
+
+    // Render scoring progress
+    var scoringHtml = '<div style="display:flex;justify-content:space-between;margin-bottom:10px;">' +
+      '<span style="color:var(--text-muted);">Scores Recorded</span>' +
+      '<span style="font-weight:700;">' + s.totalScoresRecorded + '</span></div>';
+    var completionPct = s.totalActivities > 0 && s.totalStudents > 0
+      ? Math.round((s.totalScoresRecorded / (s.totalStudents * s.totalActivities)) * 1000) / 10 : 0;
+    scoringHtml += '<div style="background:var(--bg-hover);border-radius:var(--radius-sm);height:8px;overflow:hidden;margin-bottom:10px;">' +
+      '<div style="background:linear-gradient(90deg,var(--primary),var(--primary-light));height:100%;width:' + completionPct + '%;transition:width .5s;"></div></div>';
+    scoringHtml += '<div style="font-size:13px;color:var(--text-muted);">Overall completion: <strong style="color:var(--primary-light);">' + completionPct + '%</strong></div>';
+    document.getElementById('scoringProgress').innerHTML = scoringHtml;
+
+    // Render term summary
+    var termHtml = '<div style="display:flex;justify-content:space-between;margin-bottom:8px;">' +
+      '<span style="color:var(--text-muted);">Active Terms</span>' +
+      '<span style="font-weight:700;">' + s.totalActiveTerms + '</span></div>';
+    termHtml += '<div style="display:flex;justify-content:space-between;margin-bottom:8px;">' +
+      '<span style="color:var(--text-muted);">Active Activities</span>' +
+      '<span style="font-weight:700;">' + s.totalActivities + '</span></div>';
+    var passRate = s.totalStudents > 0 ? Math.round((s.totalPassing / s.totalStudents) * 1000) / 10 : 0;
+    termHtml += '<div style="display:flex;justify-content:space-between;">' +
+      '<span style="color:var(--text-muted);">Pass Rate</span>' +
+      '<span style="font-weight:700;color:var(--success);">' + passRate + '%</span></div>';
+    document.getElementById('termSummary').innerHTML = termHtml;
+  });
+}
+
+function renderGradeBreakdown(stats) {
+  var tbody = document.getElementById('gradeBreakdownBody');
+  if (!stats.gradeBreakdown || stats.gradeBreakdown.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state-text" style="text-align:center;padding:24px;color:var(--text-dim);">No data available</td></tr>';
+    return;
+  }
+  var html = '';
+  stats.gradeBreakdown.forEach(function (g) {
+    html += '<tr>' +
+      '<td><strong>' + esc(g.gradeLevel) + '</strong></td>' +
+      '<td>' + g.total + '</td>' +
+      '<td><span class="pass">' + g.passing + '</span></td>' +
+      '<td><span class="fail">' + g.failing + '</span></td>' +
+      '<td><span class="warn">' + g.missing + '</span></td>' +
+      '<td>' + (g.avgScore !== null ? fmtPct(g.avgScore) : '—') + '</td>' +
+      '</tr>';
+  });
+  tbody.innerHTML = html;
+}
+</script>

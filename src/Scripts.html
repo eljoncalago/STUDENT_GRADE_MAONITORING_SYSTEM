@@ -1,0 +1,201 @@
+<script>
+// ============================================================
+// Scripts.html — Shared client-side JavaScript (OPTIMIZED)
+// Adds: page loader overlay, skeleton loading, theme switcher
+// ============================================================
+
+/**
+ * Wrapper around google.script.run that routes all calls through
+ * the server-side dispatchAction(action, body) dispatcher.
+ */
+function serverCall(action, data, callback) {
+  if (typeof data === 'function') { callback = data; data = {}; }
+  if (!data) data = {};
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (callback) callback(res);
+    })
+    .withFailureHandler(function (err) {
+      var msg = (err && err.message) ? err.message : String(err);
+      showToast('Server error: ' + msg, 'error');
+      if (callback) callback({ success: false, message: msg, errorCode: 'SERVER_ERROR' });
+    })
+    .dispatchAction(action, data);
+}
+
+/**
+ * Navigate to another admin page WITHOUT a full page reload.
+ * Shows a loader overlay while the page HTML is being fetched.
+ */
+function navigate(page) {
+  var main = document.getElementById('mainContent');
+  if (!main) return;
+
+  showPageLoader();
+
+  serverCall('getPageHtml', { page: page }, function (res) {
+    hidePageLoader();
+    if (!res || !res.success) {
+      showToast('Could not load page: ' + (res ? res.message : 'unknown error'), 'error');
+      return;
+    }
+    main.innerHTML = res.data.html;
+    runInlineScripts(main);
+    setActiveNav(res.data.page);
+
+    main.classList.remove('page-enter');
+    void main.offsetWidth;
+    main.classList.add('page-enter');
+  });
+}
+
+function showPageLoader() {
+  var main = document.getElementById('mainContent');
+  if (!main) return;
+  var loader = document.getElementById('pageLoader');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'pageLoader';
+    loader.className = 'page-loader';
+    loader.innerHTML = '<div class="loader-spinner"></div>';
+    main.appendChild(loader);
+  }
+  loader.style.display = 'flex';
+}
+
+function hidePageLoader() {
+  var loader = document.getElementById('pageLoader');
+  if (loader) loader.style.display = 'none';
+}
+
+function setActiveNav(page) {
+  var links = document.querySelectorAll('.nav-link');
+  for (var i = 0; i < links.length; i++) {
+    var el = links[i];
+    if (el.getAttribute('data-page') === page) el.classList.add('nav-active');
+    else el.classList.remove('nav-active');
+  }
+}
+
+function runInlineScripts(container) {
+  var scripts = container.querySelectorAll('script');
+  for (var i = 0; i < scripts.length; i++) {
+    var old = scripts[i];
+    var fresh = document.createElement('script');
+    for (var j = 0; j < old.attributes.length; j++) {
+      fresh.setAttribute(old.attributes[j].name, old.attributes[j].value);
+    }
+    fresh.textContent = old.textContent;
+    old.parentNode.replaceChild(fresh, old);
+  }
+}
+
+function showToast(message, type) {
+  type = type || 'info';
+  var container = document.getElementById('toastContainer');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toastContainer';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
+  var toast = document.createElement('div');
+  toast.className = 'toast toast-' + type;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(function () { toast.classList.add('toast-show'); }, 10);
+  setTimeout(function () {
+    toast.classList.remove('toast-show');
+    setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+  }, 3500);
+}
+
+function setText(id, val) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = (val === undefined || val === null) ? '' : String(val);
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function showMsg(id, msg) {
+  var el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+}
+
+function hideMsg(id) {
+  var el = document.getElementById(id);
+  if (el) { el.classList.add('hidden'); el.textContent = ''; }
+}
+
+function debounce(fn, wait) {
+  var t;
+  return function () {
+    var ctx = this, args = arguments;
+    clearTimeout(t);
+    t = setTimeout(function () { fn.apply(ctx, args); }, wait || 300);
+  };
+}
+
+function fmtPct(val) {
+  if (val == null || isNaN(val)) return '—';
+  return (Math.round(Number(val) * 10) / 10) + '%';
+}
+
+function showSkeletonLoading(tbodyId, cols, rows) {
+  var tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  rows = rows || 8;
+  var html = '';
+  for (var i = 0; i < rows; i++) {
+    html += '<tr>';
+    for (var j = 0; j < cols; j++) {
+      html += '<td><div class="skeleton" style="height:14px;width:' + (50 + Math.random() * 40) + '%"></div></td>';
+    }
+    html += '</tr>';
+  }
+  tbody.innerHTML = html;
+}
+
+function showStatSkeleton(gridId) {
+  var grid = document.getElementById(gridId);
+  if (!grid) return;
+  var cards = grid.querySelectorAll('.stat-card');
+  for (var i = 0; i < cards.length; i++) {
+    var valueEl = cards[i].querySelector('.stat-value');
+    if (valueEl) valueEl.innerHTML = '<div class="skeleton" style="height:28px;width:60px;margin:0 auto;"></div>';
+  }
+}
+
+// ── Theme Switcher ──────────────────────────────────────────
+// Cycles through: dark → purple → dark-green → dark
+// Saves preference to localStorage.
+function switchTheme() {
+  var themes = ['theme-dark', 'theme-purple', 'theme-green'];
+  var body = document.body;
+  var current = '';
+  for (var i = 0; i < themes.length; i++) {
+    if (body.classList.contains(themes[i])) { current = themes[i]; break; }
+  }
+  if (!current) current = 'theme-dark';
+  var idx = themes.indexOf(current);
+  var next = themes[(idx + 1) % themes.length];
+  body.classList.remove(current);
+  body.classList.add(next);
+  try { localStorage.setItem('sgms_theme', next); } catch (e) {}
+  var names = { 'theme-dark': 'Dark', 'theme-purple': 'Purple', 'theme-green': 'Dark Green' };
+  showToast('Theme: ' + names[next], 'info');
+}
+
+(function () {
+  try {
+    var saved = localStorage.getItem('sgms_theme');
+    if (saved) document.body.classList.add(saved);
+    else document.body.classList.add('theme-dark');
+  } catch (e) {
+    document.body.classList.add('theme-dark');
+  }
+})();
+</script>

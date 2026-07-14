@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="activities-page">
+
+<div class="page-header">
+  <h2 class="page-title">Terms &amp; Activities</h2>
+  <div class="header-actions">
+    <button class="btn btn-secondary" onclick="openTermModal()">+ Add Term</button>
+    <button class="btn btn-primary" onclick="openActivityModal()">+ Add Activity</button>
+  </div>
+</div>
+
+<!-- Weight warning -->
+<div class="alert alert-warning hidden" id="weightWarning"></div>
+
+<!-- Terms list -->
+<div class="card mb-16">
+  <h3 class="card-title">Grading Terms</h3>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr><th>Order</th><th>Term Name</th><th>Weight %</th><th>Passing %</th><th>Active</th><th>Activities</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="termsTbody">
+        <tr><td colspan="7" class="table-loading">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-12 text-right" id="weightTotal" style="font-size:13px;color:#64748b"></div>
+</div>
+
+<!-- Activities (grouped by term) -->
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <h3 class="card-title mb-0">Activities</h3>
+    <div>
+      <label class="form-label" style="margin-right:6px">Filter by Term:</label>
+      <select id="termFilter" class="form-control" style="display:inline-block;width:auto;min-width:200px" onchange="loadActivities()">
+        <option value="">All Terms</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr><th>Order</th><th>Activity Name</th><th>Type</th><th>Max Score</th><th>Term</th><th>Active</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="activitiesTbody">
+        <tr><td colspan="7" class="table-loading">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Term Modal -->
+<div class="modal-overlay hidden" id="termModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="termModalTitle">Add Grading Term</h3>
+      <button class="modal-close" onclick="closeTermModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="termModalError"></div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Term Name</label>
+          <input type="text" id="fTermName" class="form-control" placeholder="e.g. Midterm Exam">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="min-width:110px">
+          <label class="form-label required">Order</label>
+          <input type="number" id="fTermOrder" class="form-control" min="1" placeholder="1">
+        </div>
+        <div class="form-group" style="min-width:130px">
+          <label class="form-label required">Weight %</label>
+          <input type="number" id="fTermWeight" class="form-control" min="0" max="100" step="0.5" placeholder="e.g. 25">
+          <div class="form-hint">All active terms must sum to 100%.</div>
+        </div>
+        <div class="form-group" style="min-width:130px">
+          <label class="form-label required">Passing %</label>
+          <input type="number" id="fTermPassing" class="form-control" min="0" max="100" step="0.5" value="50" placeholder="50">
+        </div>
+        <div class="form-group" style="min-width:90px;display:flex;align-items:flex-end;gap:8px;padding-bottom:2px">
+          <label class="form-label">Active</label>
+          <input type="checkbox" id="fTermActive" checked style="width:20px;height:20px;cursor:pointer">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeTermModal()">Cancel</button>
+      <button class="btn btn-primary" id="termSaveBtn" onclick="saveTerm()">Save Term</button>
+    </div>
+  </div>
+</div>
+
+<!-- Activity Modal -->
+<div class="modal-overlay hidden" id="activityModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="actModalTitle">Add Activity</h3>
+      <button class="modal-close" onclick="closeActivityModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error hidden" id="actModalError"></div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Activity Name</label>
+          <input type="text" id="fActName" class="form-control" placeholder="e.g. Quiz 1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Term</label>
+          <select id="fActTerm" class="form-control"></select>
+        </div>
+        <div class="form-group" style="min-width:160px">
+          <label class="form-label required">Type</label>
+          <select id="fActType" class="form-control">
+            <option value="COLLECTIVE">COLLECTIVE</option>
+            <option value="OTHER_ACTIVITY">OTHER_ACTIVITY</option>
+            <option value="EXAM">EXAM</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="min-width:130px">
+          <label class="form-label required">Max Score</label>
+          <input type="number" id="fActMax" class="form-control" min="0.5" step="0.5" placeholder="e.g. 100">
+        </div>
+        <div class="form-group" style="min-width:110px">
+          <label class="form-label required">Order</label>
+          <input type="number" id="fActOrder" class="form-control" min="1" value="1">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end;gap:8px;padding-bottom:2px">
+          <label class="form-label">Active</label>
+          <input type="checkbox" id="fActActive" checked style="width:20px;height:20px;cursor:pointer">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeActivityModal()">Cancel</button>
+      <button class="btn btn-primary" id="actSaveBtn" onclick="saveActivity()">Save Activity</button>
+    </div>
+  </div>
+</div>
+
+</div>
+<?!= include('Scripts'); ?>
+<script>
+var _terms      = [];
+var _activities = [];
+var _editingTerm     = null;
+var _editingActivity = null;
+
+function loadAll() { loadTerms(); }
+
+function loadTerms() {
+  serverCall('getTerms', {}, function(res){
+    _terms = res.data || [];
+    renderTerms(_terms);
+    populateTermFilters(_terms);
+    loadActivities();
+    checkWeights(_terms);
+  });
+}
+
+function renderTerms(terms) {
+  var tbody = document.getElementById('termsTbody');
+  if (terms.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No terms yet. Add a term to get started.</td></tr>'; return; }
+  tbody.innerHTML = terms.map(function(t){
+    var activeBadge = (t.IS_ACTIVE===true||String(t.IS_ACTIVE).toUpperCase()==='TRUE')
+      ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-gray">Inactive</span>';
+    var actCount = _activities.filter(function(a){ return String(a.TERM_ID)===String(t.TERM_ID); }).length;
+    return '<tr><td>'+esc(t.TERM_ORDER)+'</td><td>'+esc(t.TERM_NAME)+'</td>'
+      + '<td><strong>'+esc(t.WEIGHT_PERCENT)+'%</strong></td><td>'+esc(t.PASSING_PERCENT)+'%</td>'
+      + '<td>'+activeBadge+'</td><td>'+actCount+'</td>'
+      + '<td><button class="btn-icon" onclick="editTerm('+JSON.stringify(JSON.stringify(t.TERM_ID))+')">✏️</button></td></tr>';
+  }).join('');
+}
+
+function checkWeights(terms) {
+  var active = terms.filter(function(t){ return t.IS_ACTIVE===true||String(t.IS_ACTIVE).toUpperCase()==='TRUE'; });
+  var total  = active.reduce(function(s,t){ return s+Number(t.WEIGHT_PERCENT); }, 0);
+  total      = Math.round(total*100)/100;
+  var el     = document.getElementById('weightTotal');
+  if (el) el.textContent = 'Active terms total weight: ' + total + '%' + (Math.abs(total-100)<0.001 ? ' ✅' : ' ⚠️ Must equal 100%');
+  var warn = document.getElementById('weightWarning');
+  if (warn) {
+    if (active.length > 0 && Math.abs(total-100) >= 0.001) {
+      warn.textContent = '⚠️ Active term weights sum to '+total+'% (must equal 100%). Grade calculations may be inaccurate until this is fixed.';
+      warn.classList.remove('hidden');
+    } else { warn.classList.add('hidden'); }
+  }
+}
+
+function populateTermFilters(terms) {
+  var sel  = document.getElementById('termFilter');
+  var actSel = document.getElementById('fActTerm');
+  sel.innerHTML  = '<option value="">All Terms</option>';
+  actSel.innerHTML = '';
+  terms.forEach(function(t){
+    sel.innerHTML  += '<option value="'+esc(t.TERM_ID)+'">'+esc(t.TERM_NAME)+'</option>';
+    actSel.innerHTML += '<option value="'+esc(t.TERM_ID)+'">'+esc(t.TERM_NAME)+'</option>';
+  });
+}
+
+function loadActivities() {
+  var termId = document.getElementById('termFilter').value;
+  serverCall('getActivities', { termId: termId||null }, function(res){
+    _activities = res.data || [];
+    renderActivities(_activities);
+    renderTerms(_terms); // update activity counts
+  });
+}
+
+function renderActivities(acts) {
+  var tbody = document.getElementById('activitiesTbody');
+  if (acts.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No activities found.</td></tr>'; return; }
+  var termsMap = {};
+  _terms.forEach(function(t){ termsMap[t.TERM_ID] = t.TERM_NAME; });
+  tbody.innerHTML = acts.map(function(a){
+    var activeBadge = (a.IS_ACTIVE===true||String(a.IS_ACTIVE).toUpperCase()==='TRUE')
+      ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-gray">Inactive</span>';
+    return '<tr><td>'+esc(a.ACTIVITY_ORDER)+'</td><td>'+esc(a.ACTIVITY_NAME)+'</td>'
+      + '<td><span class="badge badge-blue">'+esc(a.ACTIVITY_TYPE)+'</span></td>'
+      + '<td>'+esc(a.MAX_SCORE)+'</td><td>'+esc(termsMap[a.TERM_ID]||a.TERM_ID)+'</td>'
+      + '<td>'+activeBadge+'</td>'
+      + '<td><button class="btn-icon" onclick="editActivity('+JSON.stringify(JSON.stringify(a.ACTIVITY_ID))+')">✏️</button></td></tr>';
+  }).join('');
+}
+
+// ── Term Modal ────────────────────────────────────────────
+function openTermModal() {
+  _editingTerm = null;
+  document.getElementById('termModalTitle').textContent = 'Add Grading Term';
+  document.getElementById('fTermName').value    = '';
+  document.getElementById('fTermOrder').value   = '';
+  document.getElementById('fTermWeight').value  = '';
+  document.getElementById('fTermPassing').value = '50';
+  document.getElementById('fTermActive').checked = true;
+  hideMsg('termModalError');
+  document.getElementById('termModal').classList.remove('hidden');
+}
+function editTerm(jsonStr) {
+  var termId = JSON.parse(jsonStr);
+  var term   = _terms.find(function(t){ return t.TERM_ID === termId; });
+  if (!term) return;
+  _editingTerm = term;
+  document.getElementById('termModalTitle').textContent = 'Edit Grading Term';
+  document.getElementById('fTermName').value    = term.TERM_NAME;
+  document.getElementById('fTermOrder').value   = term.TERM_ORDER;
+  document.getElementById('fTermWeight').value  = term.WEIGHT_PERCENT;
+  document.getElementById('fTermPassing').value = term.PASSING_PERCENT;
+  document.getElementById('fTermActive').checked = term.IS_ACTIVE === true || String(term.IS_ACTIVE).toUpperCase()==='TRUE';
+  hideMsg('termModalError');
+  document.getElementById('termModal').classList.remove('hidden');
+}
+function closeTermModal() { document.getElementById('termModal').classList.add('hidden'); _editingTerm=null; }
+function saveTerm() {
+  var data = {
+    termId:         _editingTerm ? _editingTerm.TERM_ID : null,
+    termName:       document.getElementById('fTermName').value,
+    termOrder:      document.getElementById('fTermOrder').value,
+    weightPercent:  document.getElementById('fTermWeight').value,
+    passingPercent: document.getElementById('fTermPassing').value,
+    isActive:       document.getElementById('fTermActive').checked,
+  };
+  var btn = document.getElementById('termSaveBtn');
+  btn.disabled=true; btn.textContent='Saving…';
+  hideMsg('termModalError');
+  var action = _editingTerm ? 'updateTerm' : 'createTerm';
+  serverCall(action, data, function(res){
+    btn.disabled=false; btn.textContent='Save Term';
+    if (!res.success) { showMsg('termModalError', res.message); return; }
+    showToast(_editingTerm ? 'Term updated.' : 'Term created.', 'success');
+    closeTermModal(); loadAll();
+  });
+}
+
+// ── Activity Modal ────────────────────────────────────────
+function openActivityModal() {
+  _editingActivity = null;
+  document.getElementById('actModalTitle').textContent = 'Add Activity';
+  document.getElementById('fActName').value  = '';
+  document.getElementById('fActMax').value   = '';
+  document.getElementById('fActOrder').value = '1';
+  document.getElementById('fActType').value  = 'COLLECTIVE';
+  document.getElementById('fActActive').checked = true;
+  hideMsg('actModalError');
+  document.getElementById('activityModal').classList.remove('hidden');
+}
+function editActivity(jsonStr) {
+  var actId = JSON.parse(jsonStr);
+  var act   = _activities.find(function(a){ return a.ACTIVITY_ID === actId; });
+  if (!act) return;
+  _editingActivity = act;
+  document.getElementById('actModalTitle').textContent = 'Edit Activity';
+  document.getElementById('fActName').value    = act.ACTIVITY_NAME;
+  document.getElementById('fActTerm').value    = act.TERM_ID;
+  document.getElementById('fActType').value    = act.ACTIVITY_TYPE;
+  document.getElementById('fActMax').value     = act.MAX_SCORE;
+  document.getElementById('fActOrder').value   = act.ACTIVITY_ORDER;
+  document.getElementById('fActActive').checked = act.IS_ACTIVE===true||String(act.IS_ACTIVE).toUpperCase()==='TRUE';
+  hideMsg('actModalError');
+  document.getElementById('activityModal').classList.remove('hidden');
+}
+function closeActivityModal() { document.getElementById('activityModal').classList.add('hidden'); _editingActivity=null; }
+function saveActivity() {
+  var data = {
+    activityId:   _editingActivity ? _editingActivity.ACTIVITY_ID : null,
+    termId:       document.getElementById('fActTerm').value,
+    activityName: document.getElementById('fActName').value,
+    activityType: document.getElementById('fActType').value,
+    maxScore:     document.getElementById('fActMax').value,
+    activityOrder:document.getElementById('fActOrder').value,
+    isActive:     document.getElementById('fActActive').checked,
+  };
+  var btn = document.getElementById('actSaveBtn');
+  btn.disabled=true; btn.textContent='Saving…';
+  hideMsg('actModalError');
+  var action = _editingActivity ? 'updateActivity' : 'createActivity';
+  serverCall(action, data, function(res){
+    btn.disabled=false; btn.textContent='Save Activity';
+    if (!res.success) { showMsg('actModalError', res.message); return; }
+    showToast(_editingActivity ? 'Activity updated.' : 'Activity created.', 'success');
+    closeActivityModal(); loadAll();
+  });
+}
+
+function showMsg(id,msg){ var el=document.getElementById(id); if(el){el.textContent=msg;el.classList.remove('hidden');} }
+function hideMsg(id){ var el=document.getElementById(id); if(el){el.classList.add('hidden');el.textContent='';} }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+loadAll();
+</script>
+</body>
+</html>

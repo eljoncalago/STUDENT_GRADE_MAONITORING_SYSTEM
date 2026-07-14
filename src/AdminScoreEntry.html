@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="admin-score-page">
+
+<!-- Phase 1: QR Token Entry / Student Lookup (for QR-scanned flow) -->
+<!-- Phase 10: Admin passcode, activity selection, score confirm dialog -->
+
+<div class="page-header">
+  <h2 class="page-title">Admin Score Entry</h2>
+  <p class="page-sub">Enter scores by Student ID or via QR Admin flow.</p>
+</div>
+
+<!-- Tab navigation -->
+<div class="tab-row-admin mb-20" id="adminScoreTabs">
+  <button class="tab-btn-admin active" onclick="showAdminTab('manual')">📝 Manual Entry</button>
+  <button class="tab-btn-admin" onclick="showAdminTab('qr')">📱 QR Admin Entry</button>
+</div>
+
+<!-- ── MANUAL ENTRY TAB ─────────────────────────── -->
+<div id="tabManual">
+
+  <!-- Student lookup -->
+  <div class="card mb-16">
+    <h3 class="card-title">Step 1 — Find Student</h3>
+    <div class="form-row">
+      <div class="form-group flex-1">
+        <label class="form-label">Student ID or Name</label>
+        <input type="text" id="manualStudentSearch" class="form-control" placeholder="Enter student ID or name…" oninput="debounceStudentSearch()">
+      </div>
+    </div>
+    <div id="studentSearchResults" class="search-results"></div>
+  </div>
+
+  <!-- Activity + score entry (shown after student selected) -->
+  <div class="card mb-16 hidden" id="manualScoreCard">
+    <h3 class="card-title">Step 2 — Select Activity & Enter Score</h3>
+    <div class="selected-student-banner" id="selectedStudentBanner"></div>
+    <div class="form-row mt-16">
+      <div class="form-group flex-1">
+        <label class="form-label">Term</label>
+        <select id="manualTermSelect" class="form-control" onchange="loadManualActivities()">
+          <option value="">— Select term —</option>
+        </select>
+      </div>
+      <div class="form-group flex-1">
+        <label class="form-label">Activity</label>
+        <select id="manualActivitySelect" class="form-control" onchange="onManualActivitySelect()">
+          <option value="">— Select activity —</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row hidden" id="manualScoreInputRow">
+      <div class="form-group" style="max-width:200px">
+        <label class="form-label" id="manualScoreLabel">Raw Score</label>
+        <input type="number" id="manualScoreInput" class="form-control" min="0" placeholder="Score or blank=MISSING">
+        <div class="form-hint">Blank = MISSING · 0 = recorded zero</div>
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end;gap:10px;">
+        <button class="btn btn-primary" onclick="submitManualScore()">Save Score</button>
+        <button class="btn btn-secondary" onclick="clearManualScore()">Clear</button>
+      </div>
+    </div>
+    <div class="alert alert-success hidden" id="manualSuccessMsg"></div>
+    <div class="alert alert-error hidden" id="manualErrorMsg"></div>
+  </div>
+
+</div>
+
+<!-- ── QR ADMIN ENTRY TAB ─────────────────────────── -->
+<div id="tabQr" class="hidden">
+  <div class="card mb-16">
+    <h3 class="card-title">QR Admin Authentication</h3>
+    <p class="text-muted mb-16">Use this panel to authenticate as admin and then scan/enter a student QR token to record their score.</p>
+
+    <!-- Not authenticated -->
+    <div id="qrAuthSection">
+      <div class="form-group" style="max-width:320px">
+        <label class="form-label">Admin Passcode</label>
+        <input type="password" id="qrPasscodeInput" class="form-control" placeholder="Enter admin passcode" maxlength="20">
+      </div>
+      <button class="btn btn-primary" onclick="authenticateQRAdmin()">Authenticate</button>
+      <div class="alert alert-error hidden mt-12" id="qrAuthError"></div>
+    </div>
+
+    <!-- Authenticated state -->
+    <div id="qrAuthenticatedSection" class="hidden">
+      <div class="alert alert-success mb-16">
+        ✅ Authenticated as <strong id="qrAdminName"></strong>
+        <button class="btn btn-sm btn-danger ml-12" onclick="qrLogout()" style="float:right">Sign Out</button>
+      </div>
+
+      <div class="form-group" style="max-width:380px">
+        <label class="form-label">Student QR Token</label>
+        <input type="text" id="qrTokenInput" class="form-control" placeholder="Paste or scan QR token…">
+        <div class="form-hint">Scan the student's QR code to get the token, or paste it directly.</div>
+      </div>
+      <button class="btn btn-primary" onclick="lookupQRStudent()">Look Up Student</button>
+
+      <!-- Student QR info -->
+      <div class="hidden mt-16" id="qrStudentSection">
+        <div class="selected-student-banner" id="qrStudentBanner"></div>
+        <div class="form-row mt-16">
+          <div class="form-group flex-1">
+            <label class="form-label">Term</label>
+            <select id="qrTermSelect" class="form-control" onchange="loadQRActivities()">
+              <option value="">— Select term —</option>
+            </select>
+          </div>
+          <div class="form-group flex-1">
+            <label class="form-label">Activity</label>
+            <select id="qrActivitySelect" class="form-control" onchange="onQRActivitySelect()">
+              <option value="">— Select activity —</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row hidden" id="qrScoreInputRow">
+          <div class="form-group" style="max-width:200px">
+            <label class="form-label" id="qrScoreLabel">Raw Score</label>
+            <input type="number" id="qrScoreInput" class="form-control" min="0" placeholder="Score or blank=MISSING">
+            <div class="form-hint">Blank = MISSING · 0 = recorded zero</div>
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;gap:10px">
+            <button class="btn btn-primary" onclick="submitQRScore()">Record Score</button>
+          </div>
+        </div>
+        <div class="alert alert-success hidden" id="qrSuccessMsg"></div>
+        <div class="alert alert-error hidden" id="qrErrorMsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<?!= include('Scripts'); ?>
+<style>
+.tab-row-admin{display:flex;gap:8px;margin-bottom:20px}
+.tab-btn-admin{padding:10px 20px;border:2px solid #e2e8f0;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:#475569;transition:.2s}
+.tab-btn-admin.active{border-color:#1a237e;background:#1a237e;color:#fff}
+.search-results{margin-top:10px}
+.student-result-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;cursor:pointer;transition:.15s}
+.student-result-row:hover{background:#f0f4ff;border-color:#1a237e}
+.student-result-name{font-weight:600;font-size:14px;color:#1e293b}
+.student-result-sub{font-size:12px;color:#64748b}
+.selected-student-banner{background:#f0f4ff;border:1px solid #c7d2fe;border-radius:10px;padding:12px 16px}
+.selected-student-banner .stu-name{font-weight:700;color:#1e293b;font-size:15px}
+.selected-student-banner .stu-sub{font-size:12px;color:#64748b;margin-top:2px}
+.btn-sm{padding:6px 12px;font-size:12px}
+.btn-danger{background:#ef4444;color:#fff;border:none}
+.ml-12{margin-left:12px}
+.mb-20{margin-bottom:20px}
+.mb-16{margin-bottom:16px}
+.mt-16{margin-top:16px}
+.mt-12{margin-top:12px}
+.flex-1{flex:1}
+.text-muted{color:#64748b;font-size:13px}
+</style>
+<script>
+var manualSelectedStudent = null;
+var allTerms = [];
+var allActivities = [];
+var qrSessionToken = null;
+var qrStudentData  = null;
+var qrTermsData    = [];
+
+// ── Tab switching ─────────────────────────────────────────
+function showAdminTab(tab) {
+  document.querySelectorAll('.tab-btn-admin').forEach(function(b,i){ b.classList.toggle('active', (tab==='manual'&&i===0)||(tab==='qr'&&i===1)); });
+  document.getElementById('tabManual').classList.toggle('hidden', tab !== 'manual');
+  document.getElementById('tabQr').classList.toggle('hidden', tab !== 'qr');
+}
+
+// ── Manual: Student Search ────────────────────────────────
+var _debounceTimer = null;
+function debounceStudentSearch() {
+  clearTimeout(_debounceTimer);
+  _debounceTimer = setTimeout(doStudentSearch, 400);
+}
+function doStudentSearch() {
+  var q = document.getElementById('manualStudentSearch').value.trim();
+  var container = document.getElementById('studentSearchResults');
+  if (q.length < 2) { container.innerHTML = ''; return; }
+  container.innerHTML = '<div style="padding:10px;color:#94a3b8;font-size:13px;">Searching…</div>';
+  serverCall('getStudents', { filters: { search: q, status: 'ACTIVE' } }, function(res){
+    if (!res.success) { container.innerHTML = '<div class="alert alert-error">'+res.message+'</div>'; return; }
+    var rows = res.data || [];
+    if (rows.length === 0) { container.innerHTML = '<div style="padding:10px;color:#94a3b8;font-size:13px;">No students found.</div>'; return; }
+    container.innerHTML = rows.slice(0,10).map(function(s){
+      return '<div class="student-result-row" onclick="selectManualStudent('+JSON.stringify(JSON.stringify(s))+')">'
+           + '<div><div class="student-result-name">'+esc(s.THAI_NAME)+' ('+esc(s.ENGLISH_NAME)+')</div>'
+           + '<div class="student-result-sub">ID: '+esc(s.STUDENT_ID)+' · Grade '+esc(s.GRADE_LEVEL)+' Sec '+esc(s.SECTION_NUMBER)+' #'+esc(s.CLASS_NUMBER)+'</div></div>'
+           + '<span style="color:#94a3b8;font-size:18px">›</span></div>';
+    }).join('');
+  });
+}
+function selectManualStudent(jsonStr) {
+  manualSelectedStudent = JSON.parse(jsonStr);
+  document.getElementById('studentSearchResults').innerHTML = '';
+  document.getElementById('manualStudentSearch').value = '';
+  document.getElementById('manualScoreCard').classList.remove('hidden');
+  var b = document.getElementById('selectedStudentBanner');
+  b.innerHTML = '<div class="stu-name">'+esc(manualSelectedStudent.THAI_NAME)+' ('+esc(manualSelectedStudent.ENGLISH_NAME)+')</div>'
+              + '<div class="stu-sub">ID: '+esc(manualSelectedStudent.STUDENT_ID)+' · Grade '+esc(manualSelectedStudent.GRADE_LEVEL)+' Section '+esc(manualSelectedStudent.SECTION_NUMBER)+' Class #'+esc(manualSelectedStudent.CLASS_NUMBER)+'</div>';
+  loadManualTerms();
+}
+
+// ── Manual: Terms & Activities ────────────────────────────
+function loadManualTerms() {
+  if (allTerms.length > 0) { populateManualTerms(); return; }
+  serverCall('getTerms', {}, function(res){
+    allTerms = (res.data||[]).filter(function(t){ return t.IS_ACTIVE===true||String(t.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    populateManualTerms();
+  });
+}
+function populateManualTerms() {
+  var sel = document.getElementById('manualTermSelect');
+  sel.innerHTML = '<option value="">— Select term —</option>';
+  allTerms.forEach(function(t){ sel.innerHTML += '<option value="'+esc(t.TERM_ID)+'">'+esc(t.TERM_NAME)+'</option>'; });
+}
+function loadManualActivities() {
+  var termId = document.getElementById('manualTermSelect').value;
+  var sel    = document.getElementById('manualActivitySelect');
+  sel.innerHTML = '<option value="">— Select activity —</option>';
+  document.getElementById('manualScoreInputRow').classList.add('hidden');
+  if (!termId) return;
+  serverCall('getActivities', { termId: termId }, function(res){
+    var acts = (res.data||[]).filter(function(a){ return a.IS_ACTIVE===true||String(a.IS_ACTIVE).toUpperCase()==='TRUE'; });
+    allActivities = acts;
+    acts.forEach(function(a){ sel.innerHTML += '<option value="'+esc(a.ACTIVITY_ID)+'" data-max="'+a.MAX_SCORE+'">'+esc(a.ACTIVITY_NAME)+' (max: '+a.MAX_SCORE+')</option>'; });
+  });
+}
+function onManualActivitySelect() {
+  var sel  = document.getElementById('manualActivitySelect');
+  var row  = document.getElementById('manualScoreInputRow');
+  var label = document.getElementById('manualScoreLabel');
+  var inp  = document.getElementById('manualScoreInput');
+  var opt  = sel.options[sel.selectedIndex];
+  if (!opt || !opt.value) { row.classList.add('hidden'); return; }
+  var max = opt.getAttribute('data-max') || '?';
+  label.textContent = 'Raw Score (max: '+max+')';
+  inp.max = max; inp.value = '';
+  row.classList.remove('hidden');
+  // Load existing score
+  if (manualSelectedStudent) {
+    serverCall('getScore', { studentId: manualSelectedStudent.STUDENT_ID, activityId: opt.value }, function(res){
+      if (res.success && res.data && res.data.RAW_SCORE !== '' && res.data.RAW_SCORE !== null && res.data.RAW_SCORE !== undefined) {
+        inp.value = res.data.RAW_SCORE;
+      }
+    });
+  }
+}
+
+// ── Manual: Submit Score ─────────────────────────────────
+function submitManualScore() {
+  if (!manualSelectedStudent) return;
+  var actSel = document.getElementById('manualActivitySelect');
+  var inp    = document.getElementById('manualScoreInput');
+  if (!actSel.value) { showMsg('manualErrorMsg','Please select an activity.'); return; }
+  var rawScore = inp.value === '' ? '' : Number(inp.value);
+  hideMsg('manualErrorMsg'); hideMsg('manualSuccessMsg');
+  serverCall('saveScore', {
+    studentId: manualSelectedStudent.STUDENT_ID,
+    activityId: actSel.value,
+    rawScore: rawScore,
+    source: 'WEB_APP',
+  }, function(res){
+    if (!res.success) { showMsg('manualErrorMsg', res.message); return; }
+    var scoreStr = rawScore === '' ? 'MISSING' : String(rawScore);
+    showMsg('manualSuccessMsg', '✅ Score saved: ' + actSel.options[actSel.selectedIndex].text + ' = ' + scoreStr);
+    inp.value = '';
+  });
+}
+function clearManualScore() {
+  manualSelectedStudent = null;
+  document.getElementById('manualScoreCard').classList.add('hidden');
+  document.getElementById('manualTermSelect').value = '';
+  document.getElementById('manualActivitySelect').innerHTML = '<option value="">— Select activity —</option>';
+  document.getElementById('manualScoreInputRow').classList.add('hidden');
+  hideMsg('manualErrorMsg'); hideMsg('manualSuccessMsg');
+}
+
+// ── QR Admin: Auth ────────────────────────────────────────
+function authenticateQRAdmin() {
+  var passcode = document.getElementById('qrPasscodeInput').value.trim();
+  if (!passcode) { showMsg('qrAuthError','Passcode is required.'); return; }
+  hideMsg('qrAuthError');
+  serverCall('verifyAdminPasscode', { passcode: passcode }, function(res){
+    if (!res.success) { showMsg('qrAuthError', res.message); return; }
+    qrSessionToken = res.data.sessionToken;
+    document.getElementById('qrAdminName').textContent = res.data.adminName;
+    document.getElementById('qrAuthSection').classList.add('hidden');
+    document.getElementById('qrAuthenticatedSection').classList.remove('hidden');
+    document.getElementById('qrPasscodeInput').value = '';
+  });
+}
+function qrLogout() {
+  if (qrSessionToken) { serverCall('clearAdminSession', { sessionToken: qrSessionToken }, function(){}); }
+  qrSessionToken = null; qrStudentData = null;
+  document.getElementById('qrAuthSection').classList.remove('hidden');
+  document.getElementById('qrAuthenticatedSection').classList.add('hidden');
+  document.getElementById('qrStudentSection').classList.add('hidden');
+}
+
+// ── QR Admin: Student Lookup ──────────────────────────────
+function lookupQRStudent() {
+  var token = document.getElementById('qrTokenInput').value.trim();
+  if (!token) { alert('Please enter a QR token.'); return; }
+  serverCall('getQRTermsAndActivities', { qrToken: token, sessionToken: qrSessionToken }, function(res){
+    if (!res.success) {
+      if (res.errorCode === 'SESSION_EXPIRED') { qrLogout(); return; }
+      alert(res.message); return;
+    }
+    qrTermsData = res.data || [];
+    // Also get student data
+    serverCall('getQRStudentData', { token: token }, function(r){
+      if (!r.success) { alert(r.message); return; }
+      qrStudentData = r.data;
+      document.getElementById('qrStudentBanner').innerHTML =
+        '<div class="stu-name">'+esc(qrStudentData.student.THAI_NAME)+' ('+esc(qrStudentData.student.ENGLISH_NAME)+')</div>'
+       +'<div class="stu-sub">ID: '+esc(qrStudentData.student.STUDENT_ID)+' · Grade '+esc(qrStudentData.student.GRADE_LEVEL)+' Section '+esc(qrStudentData.student.SECTION_NUMBER)+' Class #'+esc(qrStudentData.student.CLASS_NUMBER)+'</div>';
+      populateQRTerms();
+      document.getElementById('qrStudentSection').classList.remove('hidden');
+    });
+  });
+}
+function populateQRTerms() {
+  var sel = document.getElementById('qrTermSelect');
+  sel.innerHTML = '<option value="">— Select term —</option>';
+  qrTermsData.forEach(function(t){ sel.innerHTML += '<option value="'+esc(t.TERM_ID)+'">'+esc(t.TERM_NAME)+'</option>'; });
+}
+function loadQRActivities() {
+  var termId = document.getElementById('qrTermSelect').value;
+  var sel    = document.getElementById('qrActivitySelect');
+  sel.innerHTML = '<option value="">— Select activity —</option>';
+  document.getElementById('qrScoreInputRow').classList.add('hidden');
+  if (!termId) return;
+  var term = qrTermsData.find(function(t){ return t.TERM_ID === termId; });
+  if (!term || !term.activities) return;
+  term.activities.forEach(function(a){
+    var cur = a.currentScore !== null ? ' [current: '+a.currentScore+']' : ' [missing]';
+    sel.innerHTML += '<option value="'+esc(a.ACTIVITY_ID)+'" data-max="'+a.MAX_SCORE+'" data-current="'+(a.currentScore!==null?a.currentScore:'')+'">'
+                   + esc(a.ACTIVITY_NAME)+cur+'</option>';
+  });
+}
+function onQRActivitySelect() {
+  var sel  = document.getElementById('qrActivitySelect');
+  var row  = document.getElementById('qrScoreInputRow');
+  var label = document.getElementById('qrScoreLabel');
+  var inp  = document.getElementById('qrScoreInput');
+  var opt  = sel.options[sel.selectedIndex];
+  if (!opt || !opt.value) { row.classList.add('hidden'); return; }
+  var max     = opt.getAttribute('data-max') || '?';
+  var current = opt.getAttribute('data-current');
+  label.textContent = 'Raw Score (max: '+max+')';
+  inp.max = max; inp.value = current || ''; inp.placeholder = '0–'+max+' or blank';
+  row.classList.remove('hidden');
+}
+function submitQRScore() {
+  var actSel = document.getElementById('qrActivitySelect');
+  var inp    = document.getElementById('qrScoreInput');
+  var token  = document.getElementById('qrTokenInput').value.trim();
+  if (!actSel.value) { showMsg('qrErrorMsg','Please select an activity.'); return; }
+  var rawScore = inp.value === '' ? '' : Number(inp.value);
+  hideMsg('qrErrorMsg'); hideMsg('qrSuccessMsg');
+  serverCall('recordQRStudentScore', {
+    qrToken: token, sessionToken: qrSessionToken,
+    activityId: actSel.value, rawScore: rawScore,
+  }, function(res){
+    if (!res.success) {
+      if (res.errorCode === 'SESSION_EXPIRED') { qrLogout(); return; }
+      showMsg('qrErrorMsg', res.message); return;
+    }
+    var scoreStr = rawScore === '' ? 'MISSING' : String(rawScore);
+    showMsg('qrSuccessMsg', '✅ Score recorded: '+actSel.options[actSel.selectedIndex].text.split(' [')[0]+' = '+scoreStr);
+    inp.value = '';
+    // Refresh current scores in dropdown
+    lookupQRStudent();
+  });
+}
+
+// ── Utils ─────────────────────────────────────────────────
+function showMsg(id,msg){ var el=document.getElementById(id); if(el){el.textContent=msg;el.classList.remove('hidden');} }
+function hideMsg(id){ var el=document.getElementById(id); if(el){ el.classList.add('hidden'); el.textContent=''; } }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>

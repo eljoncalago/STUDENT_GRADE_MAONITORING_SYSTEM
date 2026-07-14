@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<?!= include('Styles'); ?>
+<body>
+<div id="settings-page">
+
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">Settings</h2>
+      <p class="page-sub">Configure school information, grading policy, and admin accounts.</p>
+    </div>
+  </div>
+
+  <!-- School Information -->
+  <div class="card mb-16">
+    <h3 class="card-title">School Information</h3>
+    <div class="form-row">
+      <div class="form-group flex-1">
+        <label class="form-label">School Name</label>
+        <input type="text" id="set-school-name" class="form-control" placeholder="School Name">
+      </div>
+      <div class="form-group" style="min-width:140px">
+        <label class="form-label">Academic Year</label>
+        <input type="text" id="set-academic-year" class="form-control" placeholder="2025">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group flex-1">
+        <label class="form-label">Timezone</label>
+        <input type="text" id="set-timezone" class="form-control" placeholder="Asia/Bangkok">
+        <div class="form-hint">IANA timezone (e.g. Asia/Bangkok, America/New_York).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grading Policy -->
+  <div class="card mb-16">
+    <h3 class="card-title">Grading Policy</h3>
+    <div class="form-row">
+      <div class="form-group" style="min-width:200px">
+        <label class="form-label">Overall Passing %</label>
+        <input type="number" id="set-overall-passing" class="form-control" min="0" max="100" step="0.1" placeholder="50">
+      </div>
+      <div class="form-group" style="min-width:200px">
+        <label class="form-label">Official Calculation Mode</label>
+        <select id="set-calc-mode" class="form-control">
+          <option value="STRICT">STRICT (missing = 0)</option>
+          <option value="PROGRESS">PROGRESS (recorded only)</option>
+        </select>
+      </div>
+      <div class="form-group" style="min-width:140px">
+        <label class="form-label">QR Session (minutes)</label>
+        <input type="number" id="set-qr-minutes" class="form-control" min="1" max="1440" placeholder="15">
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <span>ℹ️ <strong>STRICT</strong> mode treats missing scores as zero (official reports). <strong>PROGRESS</strong> mode calculates from recorded scores only.</span>
+    </div>
+  </div>
+
+  <!-- Print Template -->
+  <div class="card mb-16">
+    <h3 class="card-title">Print Template Configuration</h3>
+    <div class="form-row">
+      <div class="form-group flex-1">
+        <label class="form-label">Template Spreadsheet ID</label>
+        <input type="text" id="set-print-spreadsheet-id" class="form-control" placeholder="1AbC...XYZ">
+        <div class="form-hint">The Google Sheets ID of your A4 print template (two students per page).</div>
+      </div>
+      <div class="form-group" style="min-width:200px">
+        <label class="form-label">Template Sheet Name</label>
+        <input type="text" id="set-print-sheet-name" class="form-control" placeholder="Template">
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Card Passing Scores -->
+  <div class="card mb-16">
+    <h3 class="card-title">Report Card Passing Scores</h3>
+    <p class="text-muted mb-12">Cumulative semester thresholds used on the printed report card's Semester Grade Summary Table. Each stage adds one more component to the running total.</p>
+    <div class="form-row">
+      <div class="form-group" style="min-width:220px">
+        <label class="form-label">Stage 1: Midterm Collective + Midterm Exam</label>
+        <input type="number" id="set-print-pass-stage1" class="form-control" min="0" max="100" step="0.1" placeholder="50">
+      </div>
+      <div class="form-group" style="min-width:220px">
+        <label class="form-label">Stage 2: + Final Collective Initial</label>
+        <input type="number" id="set-print-pass-stage2" class="form-control" min="0" max="100" step="0.1" placeholder="50">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="min-width:220px">
+        <label class="form-label">Stage 3: + Final Collective Final</label>
+        <input type="number" id="set-print-pass-stage3" class="form-control" min="0" max="100" step="0.1" placeholder="50">
+      </div>
+      <div class="form-group" style="min-width:220px">
+        <label class="form-label">Stage 4: + Final Examination (full semester)</label>
+        <input type="number" id="set-print-pass-stage4" class="form-control" min="0" max="100" step="0.1" placeholder="50">
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <span>ℹ️ Each individual section's own PASS/FAIL remark (Midterm Collective, Midterm Exam, Final Collective Initial/Final, Final Exam) uses that section's passing % from <strong>Grading Terms</strong>. These four stage settings only control the cumulative running-total remarks.</span>
+    </div>
+  </div>
+
+  <!-- Save button -->
+  <div class="mb-20">
+    <button class="btn btn-primary" id="saveSettingsBtn" onclick="saveAllSettings()">💾 Save All Settings</button>
+  </div>
+
+  <!-- Admin Accounts -->
+  <div class="card mb-16">
+    <h3 class="card-title">Admin Accounts</h3>
+    <div id="noAdminBanner" class="alert alert-warning" style="display:none;">
+      ⚠️ No admin accounts exist yet. Create the first admin below.
+    </div>
+
+    <!-- First admin setup (shown only when no admins exist) -->
+    <div id="firstAdminSection" style="display:none;">
+      <h4 style="font-size:14px;font-weight:600;margin-bottom:10px;">Create First Admin</h4>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Admin Name</label>
+          <input type="text" id="first-admin-name" class="form-control" placeholder="Administrator Name">
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label required">Passcode</label>
+          <input type="password" id="first-admin-passcode" class="form-control" placeholder="Passcode">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end">
+          <button class="btn btn-success" onclick="setupFirstAdmin()">Create Admin</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add new admin (shown when admins exist) -->
+    <div id="addAdminSection" style="display:none;">
+      <h4 style="font-size:14px;font-weight:600;margin-bottom:10px;">Add Admin</h4>
+      <div class="form-row">
+        <div class="form-group flex-1">
+          <label class="form-label required">Admin Name</label>
+          <input type="text" id="new-admin-name" class="form-control" placeholder="Administrator Name">
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label required">Passcode</label>
+          <input type="password" id="new-admin-passcode" class="form-control" placeholder="Passcode">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end">
+          <button class="btn btn-primary" onclick="createAdmin()">Add Admin</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin list -->
+    <div class="table-wrapper card mt-16" style="padding:0">
+      <table class="data-table" id="adminsTable">
+        <thead>
+          <tr>
+            <th>Admin ID</th><th>Name</th><th>Status</th><th>Created</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminsTbody">
+          <tr><td colspan="5" class="table-loading">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Change passcode -->
+    <div class="mt-16">
+      <h4 style="font-size:14px;font-weight:600;margin-bottom:10px;">Change Passcode</h4>
+      <div class="form-row">
+        <div class="form-group" style="min-width:180px">
+          <label class="form-label required">Admin ID</label>
+          <input type="text" id="chg-admin-id" class="form-control" placeholder="Admin ID">
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label required">Old Passcode</label>
+          <input type="password" id="chg-old-passcode" class="form-control" placeholder="Old Passcode">
+        </div>
+        <div class="form-group flex-1">
+          <label class="form-label required">New Passcode</label>
+          <input type="password" id="chg-new-passcode" class="form-control" placeholder="New Passcode">
+        </div>
+        <div class="form-group" style="display:flex;align-items:flex-end">
+          <button class="btn btn-secondary" onclick="changePasscode()">Update Passcode</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System initialization -->
+  <div class="card">
+    <h3 class="card-title">System</h3>
+    <p class="text-muted mb-12">Run <code>initializeSystem()</code> if sheets are missing or headers need repair. This does not delete existing data.</p>
+    <button class="btn btn-secondary" onclick="initSystemFromUI()">🔄 Initialize / Repair Database Sheets</button>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var SETTING_KEYS = {
+    'SCHOOL_NAME': 'set-school-name',
+    'ACADEMIC_YEAR': 'set-academic-year',
+    'TIMEZONE': 'set-timezone',
+    'OVERALL_PASSING_PERCENT': 'set-overall-passing',
+    'OFFICIAL_CALCULATION_MODE': 'set-calc-mode',
+    'QR_SESSION_MINUTES': 'set-qr-minutes',
+    'PRINT_TEMPLATE_SPREADSHEET_ID': 'set-print-spreadsheet-id',
+    'PRINT_TEMPLATE_SHEET_NAME': 'set-print-sheet-name',
+    'PRINT_PASS_STAGE1': 'set-print-pass-stage1',
+    'PRINT_PASS_STAGE2': 'set-print-pass-stage2',
+    'PRINT_PASS_STAGE3': 'set-print-pass-stage3',
+    'PRINT_PASS_STAGE4': 'set-print-pass-stage4'
+  };
+
+  function loadSettings() {
+    serverCall('getSettings', {}, function (res) {
+      if (!res.success) { showToast('Could not load settings: ' + res.message, 'error'); return; }
+      var s = res.data || {};
+      for (var key in SETTING_KEYS) {
+        var el = document.getElementById(SETTING_KEYS[key]);
+        if (el && s[key] !== undefined && s[key] !== null) el.value = s[key];
+      }
+    });
+  }
+
+  function loadAdmins() {
+    serverCall('getAdmins', {}, function (res) {
+      var tbody = document.getElementById('adminsTbody');
+      if (!res.success || !Array.isArray(res.data)) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">No admins found.</td></tr>';
+        return;
+      }
+      var admins = res.data;
+      if (admins.length === 0) {
+        document.getElementById('noAdminBanner').style.display = '';
+        document.getElementById('firstAdminSection').style.display = '';
+        document.getElementById('addAdminSection').style.display = 'none';
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">No admin accounts yet.</td></tr>';
+        return;
+      }
+      document.getElementById('noAdminBanner').style.display = 'none';
+      document.getElementById('firstAdminSection').style.display = 'none';
+      document.getElementById('addAdminSection').style.display = '';
+      tbody.innerHTML = admins.map(function (a) {
+        return '<tr>'
+          + '<td class="font-mono">' + esc(a.ADMIN_ID || a.adminId || '') + '</td>'
+          + '<td>' + esc(a.ADMIN_NAME || a.adminName || '') + '</td>'
+          + '<td><span class="badge ' + (a.IS_ACTIVE === true || String(a.IS_ACTIVE).toUpperCase() === 'TRUE' ? 'badge-success' : 'badge-gray') + '">'
+          + (a.IS_ACTIVE === true || String(a.IS_ACTIVE).toUpperCase() === 'TRUE' ? 'Active' : 'Inactive') + '</span></td>'
+          + '<td>' + esc(a.CREATED_AT || a.createdAt || '') + '</td>'
+          + '<td></td>'
+          + '</tr>';
+      }).join('');
+    });
+  }
+
+  window.saveAllSettings = function () {
+    var btn = document.getElementById('saveSettingsBtn');
+    btn.disabled = true;
+    var keys = Object.keys(SETTING_KEYS);
+    var done = 0, failed = 0;
+    keys.forEach(function (key) {
+      var el = document.getElementById(SETTING_KEYS[key]);
+      var val = el ? el.value : '';
+      serverCall('setSetting', { key: key, value: val }, function (res) {
+        done++;
+        if (!res.success) failed++;
+        if (done === keys.length) {
+          btn.disabled = false;
+          if (failed === 0) showToast('All settings saved.', 'success');
+          else showToast(failed + ' setting(s) failed to save.', 'error');
+        }
+      });
+    });
+  };
+
+  window.setupFirstAdmin = function () {
+    var name = document.getElementById('first-admin-name').value.trim();
+    var pass = document.getElementById('first-admin-passcode').value;
+    if (!name || !pass) { showToast('Name and passcode are required.', 'error'); return; }
+    serverCall('setupFirstAdmin', { adminName: name, passcode: pass }, function (res) {
+      if (res.success) {
+        showToast('First admin created successfully.', 'success');
+        document.getElementById('first-admin-name').value = '';
+        document.getElementById('first-admin-passcode').value = '';
+        loadAdmins();
+      } else {
+        showToast(res.message || 'Could not create admin.', 'error');
+      }
+    });
+  };
+
+  window.createAdmin = function () {
+    var name = document.getElementById('new-admin-name').value.trim();
+    var pass = document.getElementById('new-admin-passcode').value;
+    if (!name || !pass) { showToast('Name and passcode are required.', 'error'); return; }
+    serverCall('createAdmin', { adminName: name, passcode: pass }, function (res) {
+      if (res.success) {
+        showToast('Admin added.', 'success');
+        document.getElementById('new-admin-name').value = '';
+        document.getElementById('new-admin-passcode').value = '';
+        loadAdmins();
+      } else {
+        showToast(res.message || 'Could not add admin.', 'error');
+      }
+    });
+  };
+
+  window.changePasscode = function () {
+    var adminId = document.getElementById('chg-admin-id').value.trim();
+    var oldP = document.getElementById('chg-old-passcode').value;
+    var newP = document.getElementById('chg-new-passcode').value;
+    if (!adminId || !oldP || !newP) { showToast('All fields are required.', 'error'); return; }
+    serverCall('changeAdminPasscode', { adminId: adminId, oldPasscode: oldP, newPasscode: newP }, function (res) {
+      if (res.success) {
+        showToast('Passcode updated.', 'success');
+        document.getElementById('chg-admin-id').value = '';
+        document.getElementById('chg-old-passcode').value = '';
+        document.getElementById('chg-new-passcode').value = '';
+      } else {
+        showToast(res.message || 'Could not change passcode.', 'error');
+      }
+    });
+  };
+
+  window.initSystemFromUI = function () {
+    if (!confirm('Initialize / repair database sheets? Existing data will not be deleted.')) return;
+    serverCall('initSystem', {}, function (res) {
+      if (res.success) showToast('Database initialized successfully.', 'success');
+      else showToast(res.message || 'Initialization failed.', 'error');
+    });
+  };
+
+  loadSettings();
+  loadAdmins();
+})();
+</script>
+</body>
+</html>

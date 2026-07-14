@@ -1,0 +1,19 @@
+{
+  "name": "sgms",
+  "version": "1.1.1",
+  "description": "Student Grade Management System — Google Apps Script web app (Google Sheets as the database).",
+  "private": true,
+  "scripts": {
+    "login": "clasp login",
+    "clone": "clasp clone $npm_config_id --rootDir src",
+    "push": "clasp push",
+    "watch": "clasp push --watch",
+    "open": "clasp open --webapp",
+    "deploy": "clasp deploy --description",
+    "deployments": "clasp deployments",
+    "logs": "clasp logs --watch"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2"
+  }
+}
